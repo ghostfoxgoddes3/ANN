@@ -17,8 +17,8 @@ Project1/
 │   ├── preprocess_data.py  # StandardScaler ajustado só no treino -> .npz
 │   ├── baseline_search.py  # busca de topologia, taxa e batch (val MSE)
 │   ├── baseline.py         # treino do baseline (SGD puro) + curvas
-│   ├── momentum.py / l2.py / l1.py / dropout.py / combined.py  # ablações
-│   ├── ablation.py         # consolidação comparativa das ablações
+│   ├── ablation.py         # ablação de momentum (β=0,9) + curvas
+│   ├── l2.py / l1.py / dropout.py / combined.py  # demais ablações
 │   ├── final_models.py     # treino das configurações selecionadas
 │   ├── final_test.py       # avaliação final no conjunto de teste
 │   └── analysis.py         # paridade e análise de resíduos
@@ -46,12 +46,11 @@ python -m src.baseline_search
 python -m src.baseline
 
 # 3) estudo de ablação
-python -m src.momentum
+python -m src.ablation   # momentum (β=0,9)
 python -m src.l2
 python -m src.l1
 python -m src.dropout
 python -m src.combined
-python -m src.ablation
 
 # 4) modelos finais e avaliação no teste
 python -m src.final_models
