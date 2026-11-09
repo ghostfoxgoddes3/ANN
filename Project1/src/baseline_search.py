@@ -18,6 +18,9 @@ def set_seed(seed):
     np.random.seed(seed)
     torch.manual_seed(seed)
 
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
 
 class MLP(nn.Module):
     def __init__(self, input_size, hidden_layers, activation):
@@ -70,10 +73,14 @@ def train_model(
         torch.tensor(y_train, dtype=torch.float32),
     )
 
+    generator = torch.Generator()
+    generator.manual_seed(SEED)
+
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
         shuffle=True,
+        generator=generator,
     )
 
     x_val_tensor = torch.tensor(x_val, dtype=torch.float32)

@@ -8,6 +8,7 @@
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{graphicx}
+\graphicspath{{../}{./}}
 \usepackage{hyperref}
 \usepackage{xcolor}
 \usepackage{titlesec}
@@ -262,13 +263,13 @@ de teste intocado.
 Para a partição aleatória, a configuração selecionada foi composta por
 duas camadas ocultas, com 128 e 64 neurônios, respectivamente, ativação
 ReLU, taxa de aprendizado $0,01$ e tamanho de lote 16. O menor MSE de
-validação foi $0,818838$, obtido na época 564. O treinamento foi
-encerrado na época 584 após o critério de \textit{Early Stopping}.
+validação foi $0,804302$, obtido na época 623. O treinamento foi
+encerrado na época 643 após o critério de \textit{Early Stopping}.
 
 Para a partição sistemática, a configuração selecionada também foi
 composta por duas camadas ocultas, com 128 e 64 neurônios, ativação ReLU
 e taxa de aprendizado $0,01$, mas com tamanho de lote 32. O menor MSE de
-validação foi $0,770725$, obtido na época 998. Nesse caso, o treinamento
+validação foi $0,770728$, obtido na época 998. Nesse caso, o treinamento
 atingiu o limite máximo de 1000 épocas.
 
 Os resultados resumidos da busca são apresentados na
@@ -293,14 +294,14 @@ Aleatória &
 $(128,64)$ &
 ReLU &
 16 &
-0,818838 &
-564 \\
+0,804302 &
+623 \\
 
 Sistemática &
 $(128,64)$ &
 ReLU &
 32 &
-0,770725 &
+0,770728 &
 998 \\
 \bottomrule
 \end{tabular}
@@ -338,18 +339,18 @@ o modelo baseline com divisão aleatória.}
 \label{fig:baseline_random_curves}
 \end{figure}
 
-O menor MSE de validação foi $0,818838$, obtido na época 564. Com
+O menor MSE de validação foi $0,804302$, obtido na época 623. Com
 critério de parada antecipada de 20 épocas sem melhoria, o treinamento
-foi encerrado na época 584.
+foi encerrado na época 643.
 
 Ao final do treinamento, o MSE no conjunto de treinamento foi
-$0,651541$, enquanto o MSE de validação foi $0,873208$. Os respectivos
-MAEs foram $0,661778$ e $0,794267$. Esses valores estão na escala
+$0,652632$, enquanto o MSE de validação foi $0,808019$. Os respectivos
+MAEs foram $0,637370$ e $0,740314$. Esses valores estão na escala
 padronizada da variável resposta.
 
 A diferença entre o menor MSE de validação e o valor registrado ao final
 do treinamento também mostra a utilidade do \textit{Early Stopping}:
-embora o treinamento tenha continuado após a época 564 para confirmar
+embora o treinamento tenha continuado após a época 623 para confirmar
 a ausência de novas melhorias, o modelo selecionado corresponde ao
 estado de menor erro de validação.
 
@@ -368,20 +369,20 @@ o modelo baseline com divisão sistemática.}
 \label{fig:baseline_systematic_curves}
 \end{figure}
 
-Nesse caso, o menor MSE de validação foi $0,770725$, obtido na época
+Nesse caso, o menor MSE de validação foi $0,770728$, obtido na época
 998. Como o critério de parada antecipada não foi atingido antes do
 limite máximo, o treinamento foi executado por 1000 épocas.
 
 Ao final do treinamento, o MSE no conjunto de treinamento foi
-$0,670215$, enquanto o MAE foi $0,648229$. O MAE de validação
-correspondente ao melhor ponto foi $0,734492$.
+$0,670209$, enquanto o MAE foi $0,648227$. O MAE de validação
+correspondente ao melhor ponto foi $0,734486$.
 
 
 \subsection{Comparação da dinâmica de treinamento}
 
 Os dois particionamentos apresentaram dinâmicas distintas. Na divisão
-aleatória, o menor erro de validação ocorreu na época 564, seguido pela
-interrupção na época 584. Na divisão sistemática, o menor erro de
+aleatória, o menor erro de validação ocorreu na época 623, seguido pela
+interrupção na época 643. Na divisão sistemática, o menor erro de
 validação ocorreu apenas na época 998, próxima ao limite máximo de
 treinamento.
 
@@ -438,10 +439,10 @@ aprendizado ou tamanho do lote.
 \textbf{Épocas} \\
 \midrule
 Random &
-0,701855 &
-0,689057 &
-152 &
-172 \\
+0,696121 &
+0,693116 &
+170 &
+190 \\
 
 Systematic &
 0,920469 &
@@ -453,13 +454,13 @@ Systematic &
 \end{table}
 
 No particionamento aleatório, a introdução do momentum reduziu o MSE
-de validação de $0,818838$ para $0,701855$, uma redução de
-aproximadamente 14,29\%. A MAE também diminuiu, de $0,794267$ para
-$0,689057$. O menor erro de validação foi atingido na época 152.
+de validação de $0,804302$ para $0,696121$, uma redução de
+aproximadamente 13,45\%. A MAE também diminuiu, de $0,740314$ para
+$0,693116$. O menor erro de validação foi atingido na época 170.
 
 No particionamento sistemático, o comportamento foi diferente. O MSE
-de validação aumentou de $0,770725$ para $0,920469$, enquanto a MAE
-passou de $0,734492$ para $0,769003$. O melhor ponto ocorreu já na
+de validação aumentou de $0,770728$ para $0,920469$, enquanto a MAE
+passou de $0,734486$ para $0,769003$. O melhor ponto ocorreu já na
 época 7.
 
 Portanto, dentro das configurações avaliadas, o efeito do momentum não
@@ -518,12 +519,13 @@ Systematic &
 \end{tabular}
 \end{table}
 
-No particionamento aleatório, o L2 reduziu o MSE de validação de
-$0,818838$ para $0,804006$, aproximadamente 1,81\%. A MAE também foi
-reduzida de $0,794267$ para $0,747255$.
+No particionamento aleatório, o L2 praticamente não alterou o MSE de
+validação: o valor passou de $0,804302$ para $0,804006$, uma redução de
+apenas aproximadamente $0,04\%$. A MAE, por sua vez, aumentou levemente,
+de $0,740314$ para $0,747255$.
 
-No particionamento sistemático, a alteração foi muito pequena: o MSE
-passou de $0,770725$ para $0,770923$ e a MAE passou de $0,734492$ para
+No particionamento sistemático, a alteração também foi muito pequena: o MSE
+passou de $0,770728$ para $0,770923$ e a MAE passou de $0,734486$ para
 $0,734615$.
 
 Assim, para o valor de $\lambda_{L2}$ utilizado, a regularização
@@ -583,12 +585,13 @@ Systematic &
 \end{tabular}
 \end{table}
 
-No particionamento aleatório, o L1 reduziu o MSE de validação de
-$0,818838$ para $0,805583$, aproximadamente 1,62\%. A MAE passou de
-$0,794267$ para $0,747984$.
+No particionamento aleatório, o L1 praticamente não alterou o MSE de
+validação, com leve piora: o valor passou de $0,804302$ para $0,805583$,
+um aumento de aproximadamente $0,16\%$. A MAE passou de
+$0,740314$ para $0,747984$.
 
 No particionamento sistemático, o MSE foi $0,771047$, muito próximo ao
-baseline de $0,770725$. A MAE foi $0,734479$.
+baseline de $0,770728$. A MAE foi $0,734479$.
 
 Os resultados mostram que, com $\lambda_{L1}=10^{-4}$, a penalização
 produziu alterações pequenas no erro de validação. A comparação com L2
@@ -647,9 +650,9 @@ Systematic &
 \end{table}
 
 O Dropout produziu aumento do MSE de validação nos dois
-particionamentos. No split aleatório, o MSE aumentou de $0,818838$
-para $1,020800$, aproximadamente 24,66\%. No split sistemático, o
-aumento foi de $0,770725$ para $0,923539$, aproximadamente 19,83\%.
+particionamentos. No split aleatório, o MSE aumentou de $0,804302$
+para $1,020800$, aproximadamente 26,92\%. No split sistemático, o
+aumento foi de $0,770728$ para $0,923539$, aproximadamente 19,83\%.
 
 Os melhores pontos de validação ocorreram nas épocas 39 e 28,
 respectivamente. Portanto, embora o melhor ponto tenha ocorrido
@@ -717,15 +720,15 @@ Systematic &
 \end{table}
 
 No particionamento aleatório, a combinação apresentou MSE de validação
-$0,723593$, inferior ao baseline ($0,818838$), mas superior ao
-resultado obtido com momentum isoladamente ($0,701855$). Dessa forma,
+$0,723593$, inferior ao baseline ($0,804302$), mas superior ao
+resultado obtido com momentum isoladamente ($0,696121$). Dessa forma,
 dentro desta configuração, a adição do L2 não produziu ganho adicional
 em relação ao momentum.
 
 No particionamento sistemático, o modelo combinado apresentou MSE de
 validação $0,920469$, coincidindo com o valor observado para o modelo
 com momentum isoladamente e permanecendo acima do baseline
-($0,770725$).
+($0,770728$).
 
 Esses resultados mostram que os efeitos dos componentes não foram
 aditivos de maneira direta. A combinação precisou ser tratada como uma
@@ -767,14 +770,14 @@ de validação.}
 \textbf{MSE val.} &
 \textbf{MAE val.} \\
 \midrule
-Random & Baseline & 0,818838 & 0,794267 \\
-Random & Momentum & 0,701855 & 0,689057 \\
+Random & Baseline & 0,804302 & 0,740314 \\
+Random & Momentum & 0,696121 & 0,693116 \\
 Random & L2 & 0,804006 & 0,747255 \\
 Random & L1 & 0,805583 & 0,747984 \\
 Random & Dropout & 1,020800 & 0,824734 \\
 Random & Momentum + L2 & 0,723593 & 0,709413 \\
 \midrule
-Systematic & Baseline & 0,770725 & 0,734492 \\
+Systematic & Baseline & 0,770728 & 0,734486 \\
 Systematic & Momentum & 0,920469 & 0,769003 \\
 Systematic & L2 & 0,770923 & 0,734615 \\
 Systematic & L1 & 0,771047 & 0,734479 \\
@@ -787,9 +790,9 @@ Systematic & Momentum + L2 & 0,920469 & 0,769004 \\
 A seleção das configurações destinadas à avaliação final foi realizada
 exclusivamente pelo critério definido de menor MSE de validação. Para
 o particionamento aleatório, a configuração selecionada foi o modelo
-baseline com momentum, com MSE de validação $0,701855$. Para o
+baseline com momentum, com MSE de validação $0,696121$. Para o
 particionamento sistemático, a configuração selecionada foi o modelo
-baseline, com MSE de validação $0,770725$.
+baseline, com MSE de validação $0,770728$.
 
 Essa seleção foi concluída antes da utilização do conjunto de teste,
 que permaneceu separado das etapas de treinamento e escolha das
@@ -827,27 +830,27 @@ variável resposta.}
 \midrule
 Random &
 Momentum &
-0,447147 &
-0,668690 &
-0,556056 &
-0,112666 \\
+0,464766 &
+0,681737 &
+0,568208 &
+0,077702 \\
 
 Systematic &
 Baseline &
 0,419493 &
 0,647683 &
-0,525382 &
+0,525383 &
 0,190934 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 No particionamento aleatório, o modelo selecionado com momentum
-apresentou MSE $0,447147$, RMSE $0,668690$, MAE $0,556056$ e
-$R^2=0,112666$.
+apresentou MSE $0,464766$, RMSE $0,681737$, MAE $0,568208$ e
+$R^2=0,077702$.
 
 No particionamento sistemático, o modelo baseline apresentou MSE
-$0,419493$, RMSE $0,647683$, MAE $0,525382$ e
+$0,419493$, RMSE $0,647683$, MAE $0,525383$ e
 $R^2=0,190934$.
 
 As mesmas métricas calculadas no espaço padronizado foram:
@@ -868,14 +871,14 @@ As mesmas métricas calculadas no espaço padronizado foram:
 \midrule
 Random &
 Momentum &
-0,746377 &
-0,863931 &
-0,718410 &
-0,112666 \\
+0,775787 &
+0,880788 &
+0,734110 &
+0,077702 \\
 
 Systematic &
 Baseline &
-0,725588 &
+0,725589 &
 0,851815 &
 0,690969 &
 0,190934 \\
@@ -891,9 +894,9 @@ métricas utilizadas durante o treinamento.
 
 A comparação entre validação e teste deve ser realizada separadamente
 em cada particionamento, pois os conjuntos avaliados são distintos. No
-split aleatório, o MSE passou de $0,701855$ na validação para
-$0,746377$ no teste, um aumento de aproximadamente 6,34\%. No split
-sistemático, o MSE passou de $0,770725$ na validação para $0,725588$ no
+split aleatório, o MSE passou de $0,696121$ na validação para
+$0,775787$ no teste, um aumento de aproximadamente 11,44\%. No split
+sistemático, o MSE passou de $0,770728$ na validação para $0,725589$ no
 teste, uma redução de aproximadamente 5,86\%.
 
 Essas diferenças não representam uma alteração do modelo entre as duas
@@ -960,53 +963,53 @@ teste são apresentadas na Tabela~\ref{tab:residual_summary}.
 \textbf{Curt.} \\
 \midrule
 Random
-& -0,091612
-& -0,129840
-& 0,662385
-& -0,578163
-& 0,445578
-& 1,023741
-& -1,811030
-& 2,277711
-& 0,147780
-& -0,153236 \\
+& -0,136079
+& -0,180387
+& 0,668018
+& -0,641952
+& 0,408650
+& 1,050602
+& -1,745330
+& 2,332304
+& 0,163125
+& -0,134187 \\
 
 Systematic
-& 0,069106
-& -0,004271
-& 0,643986
-& -0,382244
-& 0,522215
-& 0,904458
-& -1,780099
-& 1,986360
-& 0,184936
-& -0,217566 \\
+& 0,069096
+& -0,004269
+& 0,643987
+& -0,382255
+& 0,522216
+& 0,904471
+& -1,780098
+& 1,986362
+& 0,184959
+& -0,217561 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-No particionamento aleatório, a média dos resíduos foi $-0,091612$ e a
-mediana foi $-0,129840$. Como $e=y-\hat{y}$, resíduos negativos
+No particionamento aleatório, a média dos resíduos foi $-0,136079$ e a
+mediana foi $-0,180387$. Como $e=y-\hat{y}$, resíduos negativos
 correspondem a previsões superiores aos valores observados. A
 combinação de média e mediana negativas indica uma pequena tendência
 nessa direção.
 
-No particionamento sistemático, a média foi $0,069106$, enquanto a
-mediana foi $-0,004271$. A mediana permanece muito próxima de zero,
+No particionamento sistemático, a média foi $0,069096$, enquanto a
+mediana foi $-0,004269$. A mediana permanece muito próxima de zero,
 enquanto a média positiva mostra a influência de parte dos resíduos
 positivos sobre a distribuição.
 
 A dispersão central dos resíduos foi semelhante nos dois
-particionamentos. O intervalo interquartil foi $1,023741$ no random e
-$0,904458$ no systematic. Os valores extremos variaram de
-$-1,811030$ a $2,277711$ no random e de $-1,780099$ a $1,986360$ no
+particionamentos. O intervalo interquartil foi $1,050602$ no random e
+$0,904471$ no systematic. Os valores extremos variaram de
+$-1,745330$ a $2,332304$ no random e de $-1,780098$ a $1,986362$ no
 systematic.
 
-As medidas de assimetria foram pequenas e positivas: $0,147780$ no
-random e $0,184936$ no systematic. Dessa forma, há uma assimetria
+As medidas de assimetria foram pequenas e positivas: $0,163125$ no
+random e $0,184959$ no systematic. Dessa forma, há uma assimetria
 positiva leve, sem evidência de assimetria acentuada. A curtose em
-excesso foi $-0,153236$ no random e $-0,217566$ no systematic. Esses
+excesso foi $-0,134187$ no random e $-0,217561$ no systematic. Esses
 valores descrevem a forma da distribuição dos resíduos, mas não
 constituem, isoladamente, um teste de normalidade.
 
@@ -1021,7 +1024,7 @@ A relação entre erro médio e erro quadrático pode ser expressa por
 \]
 
 Para o particionamento aleatório, o termo associado à média dos
-resíduos corresponde a aproximadamente 1,88\% do MSE. No
+resíduos corresponde a aproximadamente 3,98\% do MSE. No
 particionamento sistemático, essa parcela corresponde a aproximadamente
 1,14\%. Portanto, a maior parte do erro quadrático observado está
 associada à dispersão dos resíduos, e não ao seu deslocamento médio.
@@ -1086,12 +1089,13 @@ amostras utilizadas para ajuste e validação. A diferença entre os dois
 particionamentos evidencia esse efeito.
 
 No particionamento aleatório, o uso de momentum reduziu o MSE de
-validação em aproximadamente 14,29\%, enquanto L1 e L2 produziram
-reduções menores, de aproximadamente 1,62\% e 1,81\%. O Dropout com
-$p=0,2$, por sua vez, aumentou o MSE em aproximadamente 24,66\%.
+validação em aproximadamente 13,45\%, enquanto L1 e L2 tiveram efeito
+praticamente nulo sobre o MSE de validação ($+0,16\%$ e $-0,04\%$,
+respectivamente). O Dropout com $p=0,2$, por sua vez, aumentou o MSE em
+aproximadamente 26,92\%.
 
 No particionamento sistemático, o baseline apresentou MSE de validação
-$0,770725$. L1 e L2 permaneceram muito próximos desse valor, enquanto
+$0,770728$. L1 e L2 permaneceram muito próximos desse valor, enquanto
 momentum e Dropout elevaram o MSE para $0,920469$ e $0,923539$,
 respectivamente.
 
@@ -1106,10 +1110,10 @@ partição diferente.
 
 O baseline foi treinado com SGD sem momentum. No particionamento
 aleatório, a introdução de $\beta=0,9$ reduziu o MSE de validação de
-$0,818838$ para $0,701855$ e deslocou a melhor época de 564 para 152.
+$0,804302$ para $0,696121$ e deslocou a melhor época de 623 para 170.
 
 No particionamento sistemático, o mesmo mecanismo aumentou o MSE de
-$0,770725$ para $0,920469$, enquanto o melhor ponto ocorreu na época 7.
+$0,770728$ para $0,920469$, enquanto o melhor ponto ocorreu na época 7.
 
 Assim, o experimento evidencia que alterar a dinâmica do otimizador
 pode produzir efeitos dependentes da distribuição das observações entre
@@ -1123,10 +1127,12 @@ ponto apresentou erro de validação superior ao baseline.
 
 As regularizações L1 e L2 foram avaliadas com $\lambda=10^{-4}$. No
 particionamento aleatório, os MSEs foram $0,805583$ para L1 e
-$0,804006$ para L2, ambos abaixo do baseline de $0,818838$.
+$0,804006$ para L2, praticamente coincidindo com o baseline de
+$0,804302$: o L2 ficou marginalmente abaixo e o L1 marginalmente acima.
 
 No particionamento sistemático, L1 apresentou MSE $0,771047$ e L2
-apresentou $0,770923$, enquanto o baseline apresentou $0,770725$.
+apresentou $0,770923$, ambos ligeiramente acima do baseline, que
+apresentou $0,770728$.
 
 Os resultados indicam que, para a intensidade de regularização
 utilizada, os efeitos de L1 e L2 sobre o MSE de validação foram
@@ -1139,8 +1145,8 @@ otimização específica de seu hiperparâmetro.
 \subsection{Efeito do Dropout}
 
 O Dropout com $p=0,2$ aumentou o erro de validação nos dois
-particionamentos. O MSE passou de $0,818838$ para $1,020800$ no random
-e de $0,770725$ para $0,923539$ no systematic.
+particionamentos. O MSE passou de $0,804302$ para $1,020800$ no random
+e de $0,770728$ para $0,923539$ no systematic.
 
 Os melhores pontos ocorreram nas épocas 39 e 28, respectivamente.
 Portanto, nesse experimento, o treinamento atingiu o melhor ponto
@@ -1178,16 +1184,16 @@ final, evitando que seu desempenho influenciasse a escolha da
 configuração.
 
 No particionamento aleatório, o modelo selecionado com momentum
-apresentou MSE de teste $0,447147$, RMSE $0,668690$, MAE $0,556056$ e
-$R^2=0,112666$.
+apresentou MSE de teste $0,464766$, RMSE $0,681737$, MAE $0,568208$ e
+$R^2=0,077702$.
 
 No particionamento sistemático, o modelo baseline apresentou MSE de
-teste $0,419493$, RMSE $0,647683$, MAE $0,525382$ e
+teste $0,419493$, RMSE $0,647683$, MAE $0,525383$ e
 $R^2=0,190934$.
 
-No random, o MSE de teste foi aproximadamente 6,34\% maior que o MSE de
-validação. No systematic, o MSE de teste foi aproximadamente 5,86\%
-menor que o MSE de validação.
+No random, o MSE de teste foi aproximadamente 11,44\% maior que o MSE de
+validação (comparação no espaço padronizado). No systematic, o MSE de
+teste foi aproximadamente 5,86\% menor que o MSE de validação.
 
 Essas diferenças não permitem inferir, isoladamente, que um conjunto
 seja mais difícil que o outro ou que o modelo tenha mudado de
@@ -1199,13 +1205,13 @@ particionamento.
 \subsection{Análise dos Resíduos}
 
 Os resíduos apresentaram dispersão semelhante nos dois modelos
-selecionados. O desvio-padrão foi $0,662385$ no random e $0,643986$ no
+selecionados. O desvio-padrão foi $0,668018$ no random e $0,643987$ no
 systematic.
 
 No random, a média e a mediana foram negativas, respectivamente
-$-0,091612$ e $-0,129840$, indicando uma pequena tendência média de
-superestimação. No systematic, a média foi $0,069106$ e a mediana foi
-$-0,004271$, o que indica que a posição central da distribuição ficou
+$-0,136079$ e $-0,180387$, indicando uma pequena tendência média de
+superestimação. No systematic, a média foi $0,069096$ e a mediana foi
+$-0,004269$, o que indica que a posição central da distribuição ficou
 muito próxima de zero, apesar da influência de resíduos positivos sobre
 a média.
 

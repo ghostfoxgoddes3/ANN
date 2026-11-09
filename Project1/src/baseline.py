@@ -34,6 +34,9 @@ def set_seed(seed):
     np.random.seed(seed)
     torch.manual_seed(seed)
 
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
 
 #modelo mlp#
 class MLP(nn.Module):
@@ -79,10 +82,14 @@ def train_baseline(split_name, config):
 
     dataset = TensorDataset(x_train, y_train)
 
+    generator = torch.Generator()
+    generator.manual_seed(SEED)
+
     loader = DataLoader(
         dataset,
         batch_size=config["batch_size"],
         shuffle=True,
+        generator=generator,
     )
 
     model = MLP(
