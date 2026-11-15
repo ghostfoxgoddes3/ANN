@@ -92,6 +92,41 @@ def split_comparison_rows():
     return "\n".join(out)
 
 
+def search_grid_rows(split):
+    """Todas as configurações da busca de uma partição, ordenadas por loss."""
+    df = pd.read_csv(RESULTS_DIR / f"search_{split}.csv")
+    df = df.sort_values("best_val_loss")
+    best_loss = df["best_val_loss"].min()
+    out = []
+    for _, r in df.iterrows():
+        delta = r["best_val_loss"] - best_loss
+        cfg = (f"{r['cell']} & {int(r['hidden_size'])} & "
+               f"{int(r['num_layers'])}")
+        out.append(
+            f"{cfg} & {num(r['best_val_loss'])} & {num(delta)} & "
+            f"{num(r['val_f1'])} & {int(r['best_epoch'])} \\\\"
+        )
+    return "\n".join(out)
+
+
+def factor_effect_rows(split):
+    """Efeito marginal (média +- desvio da loss de val.) por nível de fator."""
+    df = pd.read_csv(RESULTS_DIR / f"search_{split}.csv")
+    factors = [("cell", "C\\'elula"),
+               ("hidden_size", "Oculto"),
+               ("num_layers", "Camadas")]
+    out = []
+    for col, label in factors:
+        levels = sorted(df[col].unique(), key=lambda v: str(v))
+        for lvl in levels:
+            vals = df.loc[df[col] == lvl, "best_val_loss"]
+            out.append(
+                f"{label} & {lvl} & {num(vals.mean())} & "
+                f"{num(vals.std())} \\\\"
+            )
+    return "\n".join(out)
+
+
 def main() -> None:
     n_win, pos_rate, rows = load_npz_counts()
     raw = pd.read_parquet(
@@ -111,6 +146,10 @@ def main() -> None:
         f"\\newcommand{{\\BESTCONFIGS}}{{%\n{best_configs_rows()}\n}}",
         f"\\newcommand{{\\TESTRESULTS}}{{%\n{test_results_rows()}\n}}",
         f"\\newcommand{{\\SPLITCOMPARISON}}{{%\n{split_comparison_rows()}\n}}",
+        f"\\newcommand{{\\SEARCHGRIDCHRONO}}{{%\n{search_grid_rows('chronological')}\n}}",
+        f"\\newcommand{{\\SEARCHGRIDRANDOM}}{{%\n{search_grid_rows('random')}\n}}",
+        f"\\newcommand{{\\FACTORCHRONO}}{{%\n{factor_effect_rows('chronological')}\n}}",
+        f"\\newcommand{{\\FACTORRANDOM}}{{%\n{factor_effect_rows('random')}\n}}",
     ]
 
     (REPORT_DIR / "results_macros.tex").write_text(

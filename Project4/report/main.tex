@@ -39,116 +39,154 @@
 Redes Recorrentes (LSTM e GRU)}} \\[0.35em]
 {\large Disciplina: Introdução às Redes Neurais Artificiais} \\[0.3em]
 \textbf{Autora:} Gabriely Di Folco Rocha (RA: 188892) \\[0.2em]
-\textbf{Repositório:} \url{https://github.com/ghostfoxgoddes3/ANN}
+\textbf{Reposit\'orio:} \url{https://github.com/ghostfoxgoddes3/ANN}
 \end{center}
 
 \vspace{-0.5em}
 \hrule
 \vspace{0.8em}
 
+Este trabalho treina um classificador recorrente (LSTM ou GRU) para prever, a
+partir de uma janela de \WINDOW{} horas de observa\c c\~oes meteorol\'ogicas,
+se vai chover nas pr\'oximas \HORIZON{} horas na esta\c c\~ao A701 (S\~ao Paulo
+-- Mirante). O eixo central \'e a compara\c c\~ao controlada entre duas
+estrat\'egias de parti\c c\~ao dos dados -- cronol\'ogica (honesta) e
+aleat\'oria (com vazamento temporal) -- para medir o quanto o vazamento infla
+o desempenho aparente. A sele\c c\~ao de topologia e taxas segue sempre a loss
+de valida\c c\~ao, com o conjunto de teste mantido intocado at\'e a avalia\c
+c\~ao final. Todos os n\'umeros das tabelas s\~ao gerados automaticamente a
+partir dos CSVs em \texttt{results/}.
+
 \section{Introdução e Motivação Ecológico-Social}
 
-Este projeto trata da classificação de séries temporais meteorológicas: dada
-uma janela de observações horárias recentes, o modelo prevê se haverá chuva
-nas próximas horas. A tarefa é formulada como classificação binária -- ``vai
-chover'' versus ``não vai chover'' em um horizonte de \HORIZON{} horas.
+A tarefa \'e formulada como classifica\c c\~ao bin\'aria: ``vai chover''
+versus ``n\~ao vai chover'' em um horizonte de \HORIZON{} horas. A escolha do
+problema n\~ao \'e neutra. Os anos cobertos pelos dados (2022--2024) incluem
+o epis\'odio de \textbf{El Ni{\~n}o} forte de 2023--2024, um dos mais intensos
+j\'a registrados. O El Ni{\~n}o Oscila\c c\~ao Sul (ENOS) \'e um fen\^omeno
+acoplado oceano--atmosfera no Pac\'ifico Equatorial que altera a circula\c
+c\~ao atmosf\'erica e o transporte de umidade, afetando a precipita\c c\~ao em
+todo o Brasil~\cite{noaa_oni}. Estudos de atribui\c c\~ao indicam que as
+mudan\c cas clim\'aticas, combinadas ao El Ni{\~n}o, dobraram a probabilidade
+de eventos extremos como as chuvas que atingiram o Rio Grande do Sul em maio
+de 2024~\cite{rodrigues2024rs}.
 
-A escolha do problema não é neutra. Os anos cobertos pelos dados
-(2022--2024) incluem o episódio de \textbf{El Ni{\~n}o} forte de 2023--2024, um
-dos mais intensos já registrados. O El Ni{\~n}o Oscila{\c c}{\~a}o Sul (ENOS)
-é um fen{\^o}meno acoplado oceano--atmosfera no Pac{\'i}fico Equatorial que
-altera a circula{\c c}{\~a}o atmosf{\'e}rica e o transporte de umidade,
-afetando a precipita{\c c}{\~a}o em todo o Brasil~\cite{noaa_oni,
-enso_subtropical2026}. Estudos de atribui{\c c}{\~a}o indicam que as mudan{\c
-c}as clim{\'a}ticas, combinadas ao El Ni{\~n}o, dobraram a probabilidade de
-eventos extremos como as chuvas que atingiram o Rio Grande do Sul em maio de
-2024~\cite{rodrigues2024rs}.
+O contexto \'e mais amplo do que um \'unico evento. A floresta amaz\^onica,
+principal fonte de umidade para o regime de chuvas do Centro-Sul do Brasil
+por meio dos ``rios voadores'', aproxima-se de limiares cr\'iticos:
+estima-se que, at\'e 2050, de 10\,\% a 47\,\% da floresta estar\'a exposta a
+dist\'urbios combinados capazes de disparar transi\c c\~oes abruptas de
+ecossistema~\cite{flores2024amazon}. A no\c c\~ao de \emph{ponto de n\~ao
+retorno} (\textit{tipping point}) e a de \emph{ponto de retorno} --- at\'e
+onde o sistema ainda consegue voltar ap\'os ultrapassar temporariamente um
+limiar --- s\~ao hoje centrais na ci\^encia do clima. Ultrapassagens
+tempor\'arias (\textit{overshoot}) de limiares de aquecimento podem deixar
+marcas irrevers\'iveis mesmo que a temperatura seja posteriormente
+reduzida~\cite{ritchie2021overshoot}, e o retorno a estados anteriores tem
+limites f\'isicos concretos~\cite{schleussner2023reversing}.
 
-Esse contexto motiva duas decis{\~o}es do projeto. Primeiro, incorporamos o
-{\'i}ndice ONI (\textit{Oceanic Ni{\~n}o Index}) como vari{\'a}vel ex{\'o}gena,
-permitindo que o modelo tenha acesso ao estado de larga escala do clima.
-Segundo, a discuss{\~a}o dos resultados considera que a crescente frequ{\^e}ncia
-de eventos extremos torna a previs{\~a}o de curto prazo socialmente relevante:
-sistemas de alerta dependem de modelos que generalizem para o futuro, e n{\~a}o
-apenas para o passado j{\'a} observado.
+Esse pano de fundo motiva duas decis\~oes do projeto. Primeiro, incorporamos o
+\'indice ONI (\textit{Oceanic Ni{\~n}o Index}) como vari\'avel ex\'ogena,
+dando ao modelo acesso ao estado de larga escala do clima. Segundo, a discuss\~ao
+dos resultados considera que a crescente frequ\^encia de eventos extremos torna
+a previs\~ao de curto prazo socialmente relevante: sistemas de alerta dependem
+de modelos que generalizem para o \emph{futuro}, n\~ao apenas para o passado j\'a
+observado. Como se ver\'a, essa exig\^encia \'e exatamente o que distingue a
+avalia\c c\~ao honesta da enganosa.
 
-\section{Configuração Experimental e Reprodutibilidade}
+\section{Dados e Preparação}
 
-\subsection{Fonte e Caracterização dos Dados}
+\subsection{Fonte e Caracterização}
 
-Os dados meteorol{\'o}gicos s{\~a}o da esta{\c c}{\~a}o autom{\'a}tica
-\texttt{A701} (S{\~a}o Paulo -- Mirante) do INMET~\cite{inmet}, com
-resolu{\c c}{\~a}o hor{\'a}ria. Foram utilizados os anos de 2022 a 2024,
-totalizando \NREG{} registros hor{\'a}rios ap{\'o}s a padroniza{\c c}{\~a}o
-do formato (codifica{\c c}{\~a}o \textit{latin1}, separador \texttt{;},
-decimal com v{\'i}rgula e oito linhas de metadados).
+Os dados meteorol\'ogicos s\~ao da esta\c c\~ao autom\'atica \texttt{A701}
+(S\~ao Paulo -- Mirante) do INMET~\cite{inmet}, com resolu\c c\~ao hor\'aria.
+Foram utilizados os anos de 2022 a 2024, totalizando \NREG{} registros
+hor\'arios ap\'os a padroniza\c c\~ao do formato (codifica\c c\~ao
+\textit{latin1}, separador \texttt{;}, decimal com v\'irgula e oito linhas de
+metadados). Cada instante \'e descrito por oito vari\'aveis de superf\'icie:
+precipita\c c\~ao, press\~ao, radia\c c\~ao global, temperatura do ar,
+temperatura do ponto de orvalho, umidade relativa, dire\c c\~ao e velocidade
+do vento.
 
-Cada instante {\'e} descrito por vari{\'a}veis de superf{\'i}cie:
-precipita{\c c}{\~a}o, press{\~a}o, radia{\c c}{\~a}o global, temperatura do
-ar, temperatura do ponto de orvalho, umidade relativa, dire{\c c}{\~a}o e
-velocidade do vento. A essas vari{\'a}veis acrescentamos quatro atributos
-c{\'i}clicos -- seno e cosseno da hora do dia e do dia do ano -- e o
-{\'i}ndice ONI mensal, totalizando \NFEAT{} vari{\'a}veis de entrada.
+\subsection{Engenharia de Variáveis}
 
-Lacunas curtas foram interpoladas (limite de seis horas) e a
-precipita{\c c}{\~a}o ausente foi tratada como zero. A grade temporal foi
-regularizada para passo hor{\'a}rio cont{\'i}nuo.
+A essas oito vari\'aveis acrescentamos quatro atributos c\'iclicos e o \'indice
+ONI, totalizando \NFEAT{} vari\'aveis de entrada. Os atributos c\'iclicos
+codificam a periodicidade do tempo sem descontinuidade: para a hora do dia
+$h \in \{0,\dots,23\}$ e o dia do ano $d$,
+\[
+\text{hora}_{\sin} = \sin\!\left(\tfrac{2\pi h}{24}\right),\quad
+\text{hora}_{\cos} = \cos\!\left(\tfrac{2\pi h}{24}\right),\quad
+\text{dia}_{\sin} = \sin\!\left(\tfrac{2\pi d}{365{,}25}\right),\quad
+\text{dia}_{\cos} = \cos\!\left(\tfrac{2\pi d}{365{,}25}\right).
+\]
+Sem essa codifica\c c\~ao, a rede trataria 23\,h e 0\,h como extremos
+distantes, quando na verdade s\~ao vizinhos. O \'indice ONI mensal \'e mesclado
+por ano e m\^es, fornecendo o estado do ENOS como contexto de larga escala.
+
+Lacunas curtas (at\'e seis horas) foram interpoladas linearmente; a
+precipita\c c\~ao ausente foi tratada como zero, pois a aus\^encia de registro
+de chuva corresponde, na pr\'atica, a aus\^encia de chuva. A grade temporal foi
+regularizada para passo hor\'ario cont\'inuo antes da constru\c c\~ao das
+janelas.
 
 \subsection{Construção das Janelas e do Rótulo}
 
-A entrada da rede {\'e} uma janela deslizante de \WINDOW{} horas. O
-r{\'o}tulo associado ao instante $t$ (final da janela) {\'e}
-
+A entrada da rede \'e uma janela deslizante de \WINDOW{} horas. O r\'otulo
+associado ao instante $t$ (final da janela) \'e
 \[
 y_t =
 \begin{cases}
 1, & \text{se } \sum_{k=1}^{\HORIZON} \text{precip}_{t+k} \ge
 \RAINTH\ \text{mm} \\[0.4em]
-0, & \text{caso contr{\'a}rio.}
+0, & \text{caso contr\'ario.}
 \end{cases}
 \]
+A classe positiva indica chuva acumulada acima de \RAINTH\ mm nas pr\'oximas
+\HORIZON{} horas --- estritamente no futuro da janela, de modo que o r\'otulo
+nunca inclui informa\c c\~ao do pr\'oprio instante $t$. O deslizamento gerou
+\NWIN{} exemplos, dos quais \POSRATE\ pertencem \`a classe positiva. Esse
+desbalanceamento ($\approx$ 1 chuva para cada 5 janelas) \'e realista e exige
+m\'etricas al\'em da acur\'acia (ver Se\c c\~ao~\ref{sec:metricas}).
 
-Ou seja, a classe positiva indica chuva acumulada acima de \RAINTH\ mm nas
-pr{\'o}ximas \HORIZON{} horas. O deslizamento da janela gerou \NWIN{} exemplos,
-dos quais \POSRATE\ pertencem {\`a} classe positiva. Esse desbalanceamento
-($\approx$ 1 chuva para cada 5 janelas) {\'e} realista e exige m{\'e}tricas
-al{\'e}m da acur{\'a}cia.
+\section{As Duas Estratégias de Partição}
 
-\subsection{As Duas Estratégias de Partição}
+O ponto conceitual central do projeto \'e a compara\c c\~ao entre duas formas
+de dividir os dados, ambas com propor\c c\~ao 70/15/15 para
+treino/valida\c c\~ao/teste.
 
-O ponto conceitual central do projeto {\'e} a compara{\c c}{\~a}o entre duas
-formas de dividir os dados, ambas com propor{\c c}{\~a}o 70/15/15 para
-treino/valida{\c c}{\~a}o/teste.
-
-\textbf{Parti{\c c}{\~a}o cronol{\'o}gica (principal).} Blocos cont{\'i}guos
-no tempo: o modelo treina no passado, ajusta hiperpar{\^a}metros no per{\'i}odo
-intermedi{\'a}rio e {\'e} testado no futuro. Entre os blocos aplicamos um
+\textbf{Parti\c c\~ao cronol\'ogica (principal).} Blocos cont\'iguos no tempo:
+o modelo treina no passado, ajusta hiperpar\^ametros no per\'iodo
+intermedi\'ario e \'e testado no futuro. Entre os blocos aplicamos um
 \textit{embargo} (\textit{gap}) de \GAP{} janelas, descartando as janelas de
-fronteira que se sobreporiam. Essa {\'e} a avalia{\c c}{\~a}o honesta, pois
+fronteira que se sobreporiam. Na pr\'atica, isso garante uma separa\c c\~ao
+temporal real de 38 horas entre blocos --- maior que a pr\'opria janela de
+\WINDOW{} horas ---, de modo que nenhuma janela de valida\c c\~ao ou teste
+compartilha instantes com o treino. Essa \'e a avalia\c c\~ao honesta, pois
 reproduz o uso real do modelo.
 
-\textbf{Parti{\c c}{\~a}o aleat{\'o}ria (did{\'a}tica).} As janelas s{\~a}o
-embaralhadas e sorteadas. Como janelas vizinhas compartilham instantes, uma
-janela de valida{\c c}{\~a}o ou teste quase sempre se sobrep{\~o}e a uma de
-treino -- fen{\^o}meno conhecido como \textit{vazamento temporal}
-(\textit{temporal leakage}). A m{\'e}trica resultante tende a ser otimista e
-n{\~a}o reflete o desempenho em dados realmente novos~\cite{bergmeir2012cv}.
+\textbf{Parti\c c\~ao aleat\'oria (did\'atica).} As janelas s\~ao embaralhadas
+e sorteadas. Como janelas vizinhas compartilham instantes, uma janela de
+valida\c c\~ao ou teste quase sempre se sobrep\~oe a uma de treino ---
+fen\^omeno conhecido como \textit{vazamento temporal} (\textit{temporal
+leakage}). A m\'etrica resultante tende a ser otimista e n\~ao reflete o
+desempenho em dados realmente novos~\cite{bergmeir2012cv}.
 
-Mantemos as duas parti{\c c}{\~o}es justamente para \emph{medir} o quanto o
+Mantemos as duas parti\c c\~oes justamente para \emph{medir} o quanto o
 vazamento infla o desempenho aparente. A Tabela~\ref{tab:split_rates} mostra
-ainda que a taxa da classe positiva varia entre os blocos cronol{\'o}gicos,
-enquanto permanece praticamente constante na parti{\c c}{\~a}o aleat{\'o}ria,
-evid{\^e}ncia direta da n{\~a}o estacionariedade da s{\'e}rie.
+ainda que a taxa da classe positiva varia entre os blocos cronol\'ogicos
+(de 0,13 a 0,19), enquanto permanece praticamente constante na parti\c c\~ao
+aleat\'oria ($\approx$ 0,17) --- evid\^encia direta da n\~ao estacionariedade
+da s\'erie, que o embaralhamento esconde.
 
 \begin{table}[H]
 \centering
 \small
-\caption{Tamanho dos conjuntos e taxa da classe ``chuva'' por parti{\c
-c}{\~a}o.}
+\caption{Tamanho dos conjuntos e taxa da classe ``chuva'' por parti\c c\~ao.}
 \label{tab:split_rates}
 \begin{tabular}{llrr}
 \toprule
-\textbf{Parti{\c c}{\~a}o} & \textbf{Conjunto} & \textbf{Janelas} &
+\textbf{Parti\c c\~ao} & \textbf{Conjunto} & \textbf{Janelas} &
 \textbf{Taxa de chuva} \\
 \midrule
 \SPLITRATES
@@ -156,83 +194,226 @@ c}{\~a}o.}
 \end{tabular}
 \end{table}
 
-\subsection{Modelo, Treino e Reprodutibilidade}
+\section{Modelo, Treino e Métricas}
 
-O modelo {\'e} uma rede recorrente (LSTM~\cite{hochreiter1997lstm} ou
-GRU~\cite{cho2014gru}, selecion{\'a}vel) que processa a janela e usa o estado
-oculto do {\'u}ltimo instante em uma cabe{\c c}a linear, produzindo o
-\textit{logit} da classe ``chuva''. O treino usa
-\texttt{BCEWithLogitsLoss} com \texttt{pos\_weight} igual {\`a} raz{\~a}o
-negativos/positivos, compensando o desbalanceamento.
+\subsection{Arquitetura}
 
-A padroniza{\c c}{\~a}o das vari{\'a}veis foi ajustada \textbf{somente no
-conjunto de treino} e aplicada aos demais, evitando vazamento de escala. A
-otimiza{\c c}{\~a}o usou Adam, com \textit{early stopping} monitorando a loss
-de valida{\c c}{\~a}o (\textit{patience} de 10 {\'e}pocas, m{\'a}ximo de 100).
-A semente foi fixada em 42.
+O modelo \'e uma rede recorrente que processa a janela
+$x \in \mathbb{R}^{\WINDOW \times \NFEAT}$ instante a instante e usa o estado
+oculto do \'ultimo passo, $h_{\WINDOW}$, em uma cabe\c ca linear que produz o
+\textit{logit} da classe ``chuva'':
+\[
+h_{1:\WINDOW} = \text{RNN}(x), \qquad
+\hat{z} = w^\top h_{\WINDOW} + b.
+\]
+A c\'elula recorrente (LSTM~\cite{hochreiter1997lstm} ou GRU~\cite{cho2014gru})
+\'e um hiperpar\^ametro. Trabalhamos com \textit{logits} (sem sigmoide na
+sa\'ida) para usar \texttt{BCEWithLogitsLoss}, numericamente est\'avel e capaz
+de incorporar peso de classe.
+
+\subsection{Treino e Reprodutibilidade}
+
+A padroniza\c c\~ao das vari\'aveis (m\'edia zero, desvio um por vari\'avel)
+foi ajustada \textbf{somente no conjunto de treino} e aplicada aos demais,
+evitando vazamento de escala. O desbalanceamento foi compensado por
+\texttt{pos\_weight} na perda, igual \`a raz\~ao entre o n\'umero de exemplos
+negativos e positivos do treino:
+\[
+\text{pos\_weight} = \frac{n_{\text{neg}}}{n_{\text{pos}}}.
+\]
+A otimiza\c c\~ao usou Adam com \textit{early stopping} monitorando a loss de
+valida\c c\~ao (\textit{patience} de 10 \'epocas, m\'aximo de 100). A semente
+foi fixada em 42 em todas as etapas (inicializa\c c\~ao, embaralhamento e
+sorteio da parti\c c\~ao aleat\'oria), de modo que os resultados s\~ao
+reprodut\'iveis.
+
+\subsection{Métricas}
+\label{sec:metricas}
+
+Como a classe positiva \'e minorit\'aria, a acur\'acia sozinha enganaria: um
+modelo que nunca previsse chuva acertaria $\approx$ 83\,\% dos casos. Por isso
+reportamos cinco medidas. Sejam VP, VN, FP e FN os verdadeiros/falsos
+positivos/negativos.
+\begin{itemize}
+\item \textbf{Acur\'acia} $= \frac{\text{VP}+\text{VN}}{\text{VP}+\text{VN}+
+\text{FP}+\text{FN}}$: fra\c c\~ao de acertos; de interpreta\c c\~ao limitada
+sob desbalanceamento.
+\item \textbf{Precis\~ao} $= \frac{\text{VP}}{\text{VP}+\text{FP}}$: dos
+alertas de chuva, quantos se confirmaram.
+\item \textbf{Revoca\c c\~ao} $= \frac{\text{VP}}{\text{VP}+\text{FN}}$: das
+chuvas reais, quantas foram previstas. Cr\'itica em alerta: perder uma chuva
+\'e pior que um alarme falso.
+\item \textbf{F1} $= \frac{2\,\text{Precis\~ao}\cdot\text{Revoca\c c\~ao}}
+{\text{Precis\~ao}+\text{Revoca\c c\~ao}}$: m\'edia harm\^onica das duas; foi
+o crit\'erio de qualidade na classe positiva.
+\item \textbf{AUC}: \'area sob a curva ROC, independente do limiar de decis\~ao;
+mede a capacidade de ordenar exemplos por probabilidade de chuva.
+\end{itemize}
+A sele\c c\~ao de hiperpar\^ametros usou a \emph{loss} de valida\c c\~ao
+(n\~ao as m\'etricas de teste), e o conjunto de teste s\'o foi tocado na
+avalia\c c\~ao final.
 
 \section{Ajuste de Hiperparâmetros}
 
-A busca percorreu um \textit{grid} variando a c{\'e}lula (LSTM/GRU), o tamanho
-do estado oculto (32 e 64) e o n{\'u}mero de camadas (1 e 2), com taxa de
-aprendizado $10^{-3}$ e \textit{batch} 128. O crit{\'e}rio foi a menor loss de
-valida{\c c}{\~a}o, com o teste mantido intocado. A busca foi conduzida
-separadamente para cada parti{\c c}{\~a}o.
+Partimos de uma configura\c c\~ao de refer\^encia (taxa de aprendizado
+$10^{-3}$, \textit{batch} 128, sem \textit{dropout}) e percorremos um
+\textit{grid} fatorial variando os tr\^es fatores de maior impacto na
+topologia: a c\'elula recorrente (LSTM/GRU), o tamanho do estado oculto
+(32 e 64) e o n\'umero de camadas (1 e 2). S\~ao $2\times2\times2 = 8$
+configura\c c\~oes por parti\c c\~ao. O crit\'erio de sele\c c\~ao foi a menor
+loss de valida\c c\~ao; a busca foi conduzida separadamente para cada
+parti\c c\~ao, permitindo que cada uma escolha sua pr\'opria topologia.
+
+As Tabelas~\ref{tab:grid_chrono} e~\ref{tab:grid_random} listam todas as
+configura\c c\~oes, ordenadas pela loss de valida\c c\~ao, com a coluna
+$\Delta$ indicando a diferen\c ca em rela\c c\~ao \`a melhor da mesma
+parti\c c\~ao. A Figura~\ref{fig:hpeffects} resume o efeito marginal de cada
+fator, e as Tabelas~\ref{tab:factor_chrono} e~\ref{tab:factor_random}
+quantificam esse efeito.
 
 \begin{table}[H]
 \centering
 \small
-\caption{Melhor configura{\c c}{\~a}o por parti{\c c}{\~a}o (sele{\c c}{\~a}o
-pela loss de valida{\c c}{\~a}o).}
-\label{tab:best_configs}
-\begin{tabular}{llrrrr}
+\caption{Busca na parti\c c\~ao cronol\'ogica. Todas as configura\c c\~oes,
+ordenadas pela loss de valida\c c\~ao. A escolhida \'e a primeira linha.}
+\label{tab:grid_chrono}
+\begin{tabular}{llrrrrr}
 \toprule
-\textbf{Parti{\c c}{\~a}o} & \textbf{C{\'e}lula} & \textbf{Oculto} &
-\textbf{Camadas} & \textbf{Loss val.} & \textbf{F1 val.} \\
+\textbf{C\'elula} & \textbf{Oculto} & \textbf{Camadas} & \textbf{Loss val.} &
+\textbf{$\Delta$} & \textbf{F1 val.} & \textbf{\'Epoca} \\
 \midrule
-\BESTCONFIGS
+\SEARCHGRIDCHRONO
 \bottomrule
 \end{tabular}
 \end{table}
 
+\begin{table}[H]
+\centering
+\small
+\caption{Busca na parti\c c\~ao aleat\'oria. Mesma organiza\c c\~ao.}
+\label{tab:grid_random}
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{C\'elula} & \textbf{Oculto} & \textbf{Camadas} & \textbf{Loss val.} &
+\textbf{$\Delta$} & \textbf{F1 val.} & \textbf{\'Epoca} \\
+\midrule
+\SEARCHGRIDRANDOM
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/hyperparameter_effects.png}
+\caption{Efeito marginal de cada fator na loss de valida\c c\~ao. Cada ponto
+preto \'e uma configura\c c\~ao; a linha azul liga a m\'edia por n\'ivel, com
+barras de desvio. Linha superior: parti\c c\~ao cronol\'ogica; inferior:
+aleat\'oria.}
+\label{fig:hpeffects}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{minipage}{0.48\textwidth}
+\centering
+\caption{Efeito por fator (cronol\'ogica).}
+\label{tab:factor_chrono}
+\begin{tabular}{llrr}
+\toprule
+\textbf{Fator} & \textbf{N\'ivel} & \textbf{M\'edia} & \textbf{Desvio} \\
+\midrule
+\FACTORCHRONO
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}
+\centering
+\caption{Efeito por fator (aleat\'oria).}
+\label{tab:factor_random}
+\begin{tabular}{llrr}
+\toprule
+\textbf{Fator} & \textbf{N\'ivel} & \textbf{M\'edia} & \textbf{Desvio} \\
+\midrule
+\FACTORRANDOM
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+\textbf{Leitura das escolhas.} Na parti\c c\~ao cronol\'ogica, a melhor
+configura\c c\~ao foi a \textbf{GRU com 64 unidades e 2 camadas}
+(loss 0,7002). A segunda foi a GRU com 32 unidades e 1 camada
+($\Delta = 0,0086$); a diferen\c ca \'e pequena, e a escolha seguiu a
+regra da menor loss. O efeito marginal mostra que a c\'elula foi o fator mais
+decisivo aqui: as quatro GRUs ficaram todas \`a frente das quatro LSTMs
+(m\'edia 0,7119 contra 0,7561), enquanto tamanho oculto e
+n\'umero de camadas tiveram efeito pequeno e dentro do desvio. Isso \'e
+coerente com um regime de pouca informa\c c\~ao aproveit\'avel: a GRU, com
+menos par\^ametros por c\'elula, generaliza um pouco melhor quando o sinal
+futuro \'e fraco.
+
+Na parti\c c\~ao aleat\'oria, a melhor foi a \textbf{LSTM com 64 unidades e
+2 camadas} (loss 0,2281). Aqui o padr\~ao se inverte parcialmente: o
+tamanho oculto passa a ser o fator dominante (64 unidades reduzem a loss
+m\'edia de 0,3684 para 0,2669), porque, com vazamento, h\'a muito
+mais estrutura memoriz\'avel e redes maiores a exploram. As \'epocas at\'e o
+\textit{early stopping} tamb\'em contrastam: 2 \'epocas na melhor
+cronol\'ogica contra 36 na aleat\'oria --- a primeira satura quase de
+imediato, a segunda continua reduzindo a loss por dezenas de \'epocas.
+
 \section{Dinâmica de Treinamento}
 
 As curvas de loss e F1 (Figuras~\ref{fig:curves_chrono}
-e~\ref{fig:curves_random}) mostram a converg{\^e}ncia dos modelos finais. O
-\textit{early stopping} seleciona o estado de menor loss de valida{\c c}{\~a}o.
+e~\ref{fig:curves_random}) mostram a converg\^encia dos modelos finais, cada
+um com a configura\c c\~ao escolhida para sua parti\c c\~ao. O
+\textit{early stopping} guarda o estado de menor loss de valida\c c\~ao.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{../figures/curves_chronological.png}
-\caption{Curvas de aprendizagem (loss e F1) na parti{\c c}{\~a}o
-cronol{\'o}gica.}
+\caption{Curvas de aprendizagem (loss e F1) na parti\c c\~ao cronol\'ogica.
+A loss de valida\c c\~ao atinge o m\'inimo cedo e passa a oscilar; o F1 de
+valida\c c\~ao estaciona em torno de 0,47.}
 \label{fig:curves_chrono}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{../figures/curves_random.png}
-\caption{Curvas de aprendizagem (loss e F1) na parti{\c c}{\~a}o
-aleat{\'o}ria.}
+\caption{Curvas de aprendizagem na parti\c c\~ao aleat\'oria. A loss cai de
+forma sustentada e o F1 sobe acima de 0,85, bem acima do regime honesto.}
 \label{fig:curves_random}
+\end{figure}
+
+A Figura~\ref{fig:curvescomp} coloca as duas din\^amicas no mesmo par de
+eixos. O contraste \'e o ponto did\'atico do projeto: a curva aleat\'oria
+desce muito mais, mas essa descida vem de ``revisitar'' instantes j\'a vistos
+no treino, n\~ao de uma capacidade real de prever o futuro.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/training_curves_comparison.png}
+\caption{Din\^amica de treino das duas parti\c c\~oes sobreposta. Linhas
+tracejadas: loss de treino; cont\'inuas: loss/F1 de valida\c c\~ao.}
+\label{fig:curvescomp}
 \end{figure}
 
 \section{Avaliação no Teste e o Efeito do Vazamento Temporal}
 
 A Tabela~\ref{tab:test} apresenta o desempenho no conjunto de teste de cada
-parti{\c c}{\~a}o. A compara{\c c}{\~a}o deve ser lida com aten{\c c}{\~a}o: a
-parti{\c c}{\~a}o aleat{\'o}ria \emph{n{\~a}o} corresponde a uma avalia{\c
-c}{\~a}o v{\'a}lida, e sua presen{\c c}a serve para quantificar o vi{\'e}s
-introduzido pelo vazamento.
+parti\c c\~ao. A compara\c c\~ao deve ser lida com aten\c c\~ao: a parti\c
+c\~ao aleat\'oria \emph{n\~ao} corresponde a uma avalia\c c\~ao v\'alida, e
+sua presen\c ca serve para quantificar o vi\'es introduzido pelo vazamento.
 
 \begin{table}[H]
 \centering
 \small
-\caption{Desempenho no conjunto de teste por parti{\c c}{\~a}o.}
+\caption{Desempenho no conjunto de teste por parti\c c\~ao.}
 \label{tab:test}
 \begin{tabular}{llrrrrr}
 \toprule
-\textbf{Parti{\c c}{\~a}o} & \textbf{C{\'e}lula} & \textbf{Acur.} &
+\textbf{Parti\c c\~ao} & \textbf{C\'elula} & \textbf{Acur.} &
 \textbf{Prec.} & \textbf{Rev.} & \textbf{F1} & \textbf{AUC} \\
 \midrule
 \TESTRESULTS
@@ -243,13 +424,13 @@ introduzido pelo vazamento.
 \begin{table}[H]
 \centering
 \small
-\caption{Diferen{\c c}a entre as parti{\c c}{\~o}es (aleat{\'o}ria menos
-cronol{\'o}gica). Valores positivos indicam desempenho artificialmente mais
+\caption{Diferen\c ca entre as parti\c c\~oes (aleat\'oria menos
+cronol\'ogica). Valores positivos indicam desempenho artificialmente mais
 alto sob vazamento.}
 \label{tab:split_comparison}
 \begin{tabular}{lrrr}
 \toprule
-\textbf{M{\'e}trica} & \textbf{Cronol{\'o}gico} & \textbf{Aleat{\'o}rio} &
+\textbf{M\'etrica} & \textbf{Cronol\'ogico} & \textbf{Aleat\'orio} &
 \textbf{Dif.} \\
 \midrule
 \SPLITCOMPARISON
@@ -257,71 +438,107 @@ alto sob vazamento.}
 \end{tabular}
 \end{table}
 
+O vazamento infla \emph{todas} as m\'etricas. O salto mais expressivo \'e na
+precis\~ao (+0,34) e no F1 (+0,27): sob embaralhamento, o modelo parece
+raramente dar alarmes falsos, quando na realidade honesta a precis\~ao cai
+para 0,45. A revoca\c c\~ao \'e a m\'etrica menos afetada (+0,08), porque o
+\texttt{pos\_weight} j\'a empurra o modelo cronol\'ogico a capturar a maioria
+das chuvas reais (revoca\c c\~ao 0,86) --- ao custo de muitos falsos
+positivos. A Figura~\ref{fig:split_comparison} resume visualmente o efeito.
+
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.85\textwidth]{../figures/split_metric_comparison.png}
-\caption{Compara{\c c}{\~a}o visual das m{\'e}tricas de teste entre as duas
-parti{\c c}{\~o}es.}
+\caption{Compara\c c\~ao visual das m\'etricas de teste entre as duas
+parti\c c\~oes.}
 \label{fig:split_comparison}
 \end{figure}
+
+As matrizes de confus\~ao (Figura~\ref{fig:confusion}) detalham o
+compromisso. No modelo cronol\'ogico, a alta revoca\c c\~ao vem acompanhada de
+muitos falsos positivos (precis\~ao 0,45): o classificador prefere errar para
+o lado do alarme, comportamento desej\'avel em um sistema de alerta de chuva.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.48\textwidth]{../figures/confusion_chronological.png}
 \hfill
 \includegraphics[width=0.48\textwidth]{../figures/confusion_random.png}
-\caption{Matrizes de confus{\~a}o: cronol{\'o}gica (esquerda) e aleat{\'o}ria
+\caption{Matrizes de confus\~ao: cronol\'ogica (esquerda) e aleat\'oria
 (direita).}
 \label{fig:confusion}
 \end{figure}
 
+A Figura~\ref{fig:probs} mostra a distribui\c c\~ao das probabilidades
+previstas separadas por classe real. No caso honesto, as duas distribui\c
+c\~oes se sobrep\~oem fortemente em torno do limiar 0,5 --- o modelo raramente
+tem certeza ---, ao passo que, com vazamento, elas se separam em dois picos
+quase limpos, ilustrando a confian\c ca artificial produzida pelo vazamento.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/probability_distributions.png}
+\caption{Distribui\c c\~ao das probabilidades previstas no teste, por classe
+real. Sobreposi\c c\~ao alta (cronol\'ogica) indica incerteza honesta;
+separa\c c\~ao limpa (aleat\'oria) indica confian\c ca inflada pelo vazamento.}
+\label{fig:probs}
+\end{figure}
+
 \section{Contexto Climático e Discussão Ecológico-Social}
 
-A Figura~\ref{fig:climate} sobrep{\~o}e o {\'i}ndice ONI {\`a}
-precipita{\c c}{\~a}o mensal da esta{\c c}{\~a}o. Valores de ONI acima de
-$0{,}5\,^{\circ}$C caracterizam El Ni{\~n}o; o per{\'i}odo 2023--2024 aparece
-como um epis{\'o}dio forte. A Figura~\ref{fig:nonstat} mostra a taxa mensal da
-classe ``chuva'', cuja varia{\c c}{\~a}o ao longo do tempo evidencia a
-n{\~a}o estacionariedade da s{\'e}rie.
+A Figura~\ref{fig:climate} sobrep\~oe o \'indice ONI \`a precipita\c c\~ao
+mensal da esta\c c\~ao. Valores de ONI acima de $0{,}5\,^{\circ}$C
+caracterizam El Ni{\~n}o; o per\'iodo 2023--2024 aparece como um epis\'odio
+forte. A Figura~\ref{fig:nonstat} mostra a taxa mensal da classe ``chuva'',
+cuja varia\c c\~ao ao longo do tempo evidencia a n\~ao estacionariedade da
+s\'erie.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{../figures/climate_context.png}
-\caption{{\'I}ndice ONI (El Ni{\~n}o) e precipita{\c c}{\~a}o mensal da
-esta{\c c}{\~a}o A701.}
+\caption{\'Indice ONI (El Ni{\~n}o) e precipita\c c\~ao mensal da esta\c c\~ao
+A701.}
 \label{fig:climate}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{../figures/rain_nonstationarity.png}
-\caption{Taxa mensal da classe ``vai chover'': a n{\~a}o estacionariedade
-que torna o split cronol{\'o}gico mais dif{\'i}cil e mais honesto.}
+\caption{Taxa mensal da classe ``vai chover'': a n\~ao estacionariedade que
+torna o \textit{split} cronol\'ogico mais dif\'icil e mais honesto.}
 \label{fig:nonstat}
 \end{figure}
 
-Essa n{\~a}o estacionariedade conecta o aspecto t{\'e}cnico ao social. Um
-modelo avaliado por embaralhamento aleat{\'o}rio parece melhor porque
-``revisita'' per{\'i}odos que j{\'a} conhece. No mundo real, por{\'e}m, a
-previs{\~a}o {\'e} sempre sobre um futuro possivelmente diferente do passado --
-e as mudan{\c c}as clim{\'a}ticas ampliam essa diferen{\c c}a, deslocando
-regimes de chuva e intensificando extremos~\cite{rodrigues2024rs,
-enso_subtropical2026}. Reportar apenas a m{\'e}trica aleat{\'o}ria, mais alta,
-transmitiria falsa confian{\c c}a justamente nos cen{\'a}rios em que o alerta
-{\'e} mais necess{\'a}rio.
+Essa n\~ao estacionariedade conecta o aspecto t\'ecnico ao social. Um modelo
+avaliado por embaralhamento aleat\'orio parece melhor porque ``revisita''
+per\'iodos que j\'a conhece. No mundo real, por\'em, a previs\~ao \'e sempre
+sobre um futuro possivelmente diferente do passado --- e as mudan\c cas
+clim\'aticas ampliam essa diferen\c ca, deslocando regimes de chuva e
+intensificando extremos~\cite{rodrigues2024rs}. O risco \'e sist\^emico: \`a
+medida que a Amaz\^onia se aproxima de transi\c c\~oes cr\'iticas, os regimes
+de umidade que alimentam as chuvas do Centro-Sul podem mudar de forma
+abrupta~\cite{flores2024amazon}, e tais mudan\c cas, uma vez ultrapassado um
+\textit{overshoot}, podem ser apenas parcialmente revers\'iveis
+\cite{ritchie2021overshoot, schleussner2023reversing}. Reportar apenas a
+m\'etrica aleat\'oria, mais alta, transmitiria falsa confian\c ca justamente
+nos cen\'arios em que o alerta \'e mais necess\'ario: aqueles em que o futuro
+deixa de se parecer com o passado.
 
 \section{Conclusão}
 
 O projeto implementou um classificador recorrente (LSTM/GRU) para prever chuva
-de curto prazo a partir de janelas horárias de dados do INMET, enriquecidas
-com o {\'i}ndice El Ni{\~n}o. A compara{\c c}{\~a}o controlada entre parti{\c
-c}{\~a}o cronol{\'o}gica e aleat{\'o}ria quantificou o vazamento temporal: a
-avalia{\c c}{\~a}o aleat{\'o}ria superestima o desempenho, e apenas a
-parti{\c c}{\~a}o cronol{\'o}gica reflete o uso real. Al{\'e}m do resultado
-num{\'e}rico, o estudo refor{\c c}a uma li{\c c}{\~a}o metodol{\'o}gica
-essencial em aprendizado de m{\'a}quina aplicado ao clima: a forma de
-particionar os dados pode ser mais decisiva para a validade das conclus{\~o}es
-do que a escolha da arquitetura.
+de curto prazo a partir de janelas hor\'arias de dados do INMET, enriquecidas
+com o \'indice El Ni{\~n}o. O ajuste de topologia e taxas seguiu a loss de
+valida\c c\~ao: na parti\c c\~ao honesta, uma GRU de 64 unidades e 2 camadas,
+com a c\'elula recorrente como fator mais influente; na aleat\'oria, uma LSTM
+de mesmo porte, com o tamanho oculto dominando. A compara\c c\~ao controlada
+entre as parti\c c\~oes quantificou o vazamento temporal: a avalia\c c\~ao
+aleat\'oria superestima o F1 em 0,27 e a precis\~ao em 0,34, e apenas a
+parti\c c\~ao cronol\'ogica (F1 0,5894, AUC 0,8960) reflete o uso
+real. Al\'em do resultado num\'erico, o estudo refor\c ca uma li\c c\~ao
+metodol\'ogica essencial em aprendizado de m\'aquina aplicado ao clima: a
+forma de particionar os dados pode ser mais decisiva para a validade das
+conclus\~oes do que a escolha da arquitetura.
 
 \bibliographystyle{plain}
 \bibliography{references}

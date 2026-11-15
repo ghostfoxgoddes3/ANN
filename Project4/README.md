@@ -22,6 +22,7 @@ Project4/
 │   ├── main.py          # treino final + curvas de aprendizagem
 │   ├── evaluate.py      # métricas no teste + matriz de confusão + comparação
 │   ├── explore.py       # figuras de contexto climático (ONI) e vazamento
+│   ├── analysis.py      # efeito dos hiperparâmetros, probabilidades, curvas
 │   └── report_macros.py # gera os números do relatório a partir dos CSVs
 ├── data/            # dados brutos (cache) e windows.npz (não versionados)
 ├── results/         # splits, buscas, checkpoints (.pt) e tabelas (.csv)
@@ -32,7 +33,9 @@ Project4/
 
 ## Como executar
 
-A partir da pasta `Project4`:
+A partir da pasta `Project4`. O pipeline deve ser rodado na ordem abaixo a
+partir do zero: cada etapa consome os artefatos da anterior (os dados brutos e
+`windows.npz` não são versionados e são regenerados no passo 1).
 
 ```bash
 python3 -m venv .venv
@@ -57,13 +60,16 @@ python -m src.evaluate
 # 6) figuras de exploração (clima/El Niño e vazamento temporal)
 python -m src.explore
 
-# 7) números do relatório e compilação
+# 7) figuras analíticas (efeito dos hiperparâmetros, probabilidades, curvas)
+python -m src.analysis
+
+# 8) números do relatório e compilação
 python -m src.report_macros
 cd report && latexmk -pdf main.tex
 ```
 
 Os dados do INMET e o índice ONI são baixados automaticamente na primeira
-execução e cacheados em `data/raw/`.
+execução e cacheados em `data/raw/` (formato Parquet, via `pyarrow`).
 
 ## Decisões de projeto
 
@@ -85,3 +91,11 @@ como variável de contexto e embasa a discussão ecológico-social do relatório
 a não estacionariedade da série (regimes de chuva que se deslocam com o clima)
 é justamente o que torna a avaliação cronológica mais difícil — e mais honesta
 — que a aleatória.
+
+A discussão amplia essa leitura para o risco sistêmico: a floresta amazônica
+aproxima-se de limiares críticos (*tipping points*), com a possibilidade de
+transições abruptas de regime de umidade que alimentam as chuvas do
+Centro-Sul, e tais mudanças podem ser apenas parcialmente reversíveis após um
+*overshoot* (o chamado *ponto de retorno*). O relatório ancora essa discussão
+em Flores et al. (Nature, 2024) sobre as transições críticas na Amazônia e em
+trabalhos sobre reversibilidade de *overshoot* climático.
