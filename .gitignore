@@ -1,6 +1,3 @@
-# Projeto 2 - arquivos gerados
-Project2/results/
-Project2/figures/resized/
 # Python
 __pycache__/
 *.py[cod]
@@ -13,6 +10,9 @@ venv/
 # Jupyter
 .ipynb_checkpoints/
 
+# Editor / IDE
+.vscode/
+
 # LaTeX auxiliary files
 *.aux
 *.log
@@ -21,8 +21,22 @@ venv/
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+*.bbl
+*.blg
 
-# Projeto 3 - dados brutos e artefatos
+# Modelos treinados e arrays intermediários (regeneráveis)
+*.pt
+*.npz
+
+# Projeto 2 - artefatos gerados
+Project2/results/
+Project2/figures/resized/
+
+# Projeto 3 - dados brutos baixados
 Project3/data/*.gz
-Project3.zip
-Project3_enxuto.zip
+
+# Trabalho interno / rascunhos fora do portfólio
+instructions.md
+Project5/
+relatorio3_pedro.pdf
+*.zip

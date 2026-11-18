@@ -243,31 +243,36 @@ def train_model(split_name):
     }
 
 
-results = []
+def main():
+    results = []
 
-for split_name in ["random", "systematic"]:
-    result = train_model(split_name)
-    results.append(result)
+    for split_name in ["random", "systematic"]:
+        result = train_model(split_name)
+        results.append(result)
 
-results_df = pd.DataFrame(results)
+    results_df = pd.DataFrame(results)
 
-results_df.to_csv(
-    "results/l2_results.csv",
-    index=False,
-)
-
-for result in results:
-    print(f"\n{result['split'].upper()}")
-    print(f"best epoch: {result['best_epoch']}")
-    print(
-        f"best validation MSE: "
-        f"{result['best_val_mse']:.6f}"
+    results_df.to_csv(
+        "results/l2_results.csv",
+        index=False,
     )
-    print(
-        f"validation MAE: "
-        f"{result['best_val_mae']:.6f}"
-    )
-    print(f"epochs: {result['epochs']}")
 
-print("\nResultados:")
-print(results_df.to_string(index=False))
+    for result in results:
+        print(f"\n{result['split'].upper()}")
+        print(f"best epoch: {result['best_epoch']}")
+        print(
+            f"best validation MSE: "
+            f"{result['best_val_mse']:.6f}"
+        )
+        print(
+            f"validation MAE: "
+            f"{result['best_val_mae']:.6f}"
+        )
+        print(f"epochs: {result['epochs']}")
+
+    print("\nResultados:")
+    print(results_df.to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()

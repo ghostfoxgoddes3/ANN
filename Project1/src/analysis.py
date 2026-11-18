@@ -183,21 +183,24 @@ def analyze_split(split_name):
     return residual_summary
 
 
-results = []
+def main():
+    results = []
 
-for split_name in SPLITS:
-    results.append(
-        analyze_split(split_name)
+    for split_name in SPLITS:
+        results.append(
+            analyze_split(split_name)
+        )
+
+    results_df = pd.DataFrame(results)
+
+    results_df.to_csv(
+        "results/residual_summary.csv",
+        index=False,
     )
 
-
-results_df = pd.DataFrame(results)
-
-results_df.to_csv(
-    "results/residual_summary.csv",
-    index=False,
-)
+    print("\nResumo dos resíduos:")
+    print(results_df.to_string(index=False))
 
 
-print("\nResumo dos resíduos:")
-print(results_df.to_string(index=False))
+if __name__ == "__main__":
+    main()

@@ -1,10 +1,15 @@
 # Projeto 2 — Quantização de Cores com SOM e GNG
 
-Quantização de cores de imagens usando dois modelos neurais não supervisionados:
-um **Mapa Auto-Organizável (SOM)** e um **Growing Neural Gas (GNG)**. Cada pixel
-é representado por seus componentes RGB normalizados, e os protótipos aprendidos
-pela rede são usados para reconstruir a imagem com uma paleta reduzida. A
-avaliação combina erro de quantização, erro topológico e comparação visual das
+Segundo projeto do portfólio e primeira incursão no aprendizado não
+supervisionado. Quantiza as cores de imagens com dois modelos neurais sem
+rótulos: um **Mapa Auto-Organizável (SOM)** e um **Growing Neural Gas (GNG)**.
+Cada pixel vira um ponto RGB normalizado, e os protótipos aprendidos pela rede
+reconstroem a imagem com uma paleta reduzida. Onde o Projeto 1 ajustava um
+modelo supervisionado a uma função conhecida, aqui a rede precisa descobrir
+sozinha a estrutura do espaço de cores.
+
+A avaliação combina **erro de quantização** (fidelidade da paleta) e **erro
+topológico** (preservação da vizinhança no mapa), além da comparação visual das
 reconstruções.
 
 ## Estrutura
@@ -13,33 +18,34 @@ reconstruções.
 Project2/
 ├── src/
 │   ├── data.py                   # leitura de imagens e reconstrução
-│   ├── som.py                    # implementação do Self-Organizing Map
-│   ├── gng.py                    # implementação do Growing Neural Gas
+│   ├── som.py                    # Self-Organizing Map
+│   ├── gng.py                    # Growing Neural Gas
 │   ├── metrics.py                # erro de quantização e erro topológico
 │   ├── resize_images.py          # pré-processamento (redimensionamento)
 │   ├── main.py                   # execução dos experimentos
 │   ├── generate_mosaics.py       # mosaicos comparativos
 │   ├── palette_visualization.py  # visualização das paletas
 │   └── plot_som_palettes.py      # figuras das paletas do SOM
-├── figures/
-│   ├── resized/     # imagens redimensionadas (geradas, não versionadas)
-│   └── ...          # imagens de entrada originais
-├── results/         # reconstruções e tabelas (geradas)
-├── report/          # relatório LaTeX
+├── figures/         # imagens de entrada originais
+├── report/          # relatório LaTeX (report.tex)
 └── requirements.txt # dependências Python
 ```
+
+As cópias redimensionadas (`figures/resized/`), as reconstruções e as tabelas
+são geradas ao rodar o código e não são versionadas.
 
 ## Como executar
 
 A partir da pasta `Project2`:
 
 ```bash
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# 1) pré-processamento: gera cópias redimensionadas em figures/resized/
+# 1) pré-processamento: cópias redimensionadas das imagens
 python -m src.resize_images
 
-# 2) execução dos experimentos (reconstruções salvas em results/)
+# 2) experimentos (reconstruções e tabelas)
 python -m src.main
 
 # 3) figuras complementares
@@ -48,7 +54,7 @@ python -m src.palette_visualization
 python -m src.plot_som_palettes
 
 # 4) compilação do relatório
-cd report && latexmk -pdf main.tex
+cd report && latexmk -pdf report.tex
 ```
 
 As imagens originais são preservadas; apenas as cópias redimensionadas são
@@ -60,5 +66,6 @@ geradas em `figures/resized/`.
 - **GNG:** redes com no máximo 16, 64 e 256 neurônios.
 - Amostragem de 5000 pixels para treino, repetida com seeds 42, 43 e 44.
 
-A comparação final considera o erro de quantização e o erro topológico, além da
-análise visual das imagens reconstruídas com a paleta reduzida.
+A comparação final cruza erro de quantização e erro topológico com a análise
+visual das imagens reconstruídas, evidenciando o compromisso entre tamanho da
+paleta e fidelidade.

@@ -41,4 +41,4 @@ plt.title("Dataset")
 plt.grid(True)
 
 plt.savefig("figures/dataset.png", dpi=300, bbox_inches="tight")
-plt.show()
+plt.close()

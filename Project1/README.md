@@ -1,11 +1,16 @@
 # Projeto 1 — Regressão com MLP e Estudo de Ablação
 
-Regressão de uma função não linear ($x \mapsto y$, 300 observações) com um
-Perceptron Multicamadas (MLP) em PyTorch. O modelo *baseline* é treinado com
-SGD puro e, em seguida, submetido a um estudo de ablação (momentum, L2, L1,
-Dropout e combinação), sempre selecionando configurações pelo MSE de validação.
+Primeiro projeto do portfólio e ponto de partida supervisionado. Ajusta um
+Perceptron Multicamadas (MLP) em PyTorch para regredir uma função não linear
+($x \mapsto y$, 300 observações). O modelo *baseline* é treinado com SGD puro e
+depois submetido a um estudo de ablação — momentum, L2, L1, Dropout e a
+combinação deles — sempre selecionando configurações pelo MSE de validação.
 Todo o experimento é repetido sob duas estratégias de partição (aleatória e
 sistemática) para separar o efeito do método do efeito da composição dos dados.
+
+Este projeto define o protocolo metodológico reaproveitado nos demais:
+pré-processamento ajustado só no treino, seleção por validação e teste
+reservado para a avaliação final.
 
 ## Estrutura
 
@@ -22,18 +27,20 @@ Project1/
 │   ├── final_models.py     # treino das configurações selecionadas
 │   ├── final_test.py       # avaliação final no conjunto de teste
 │   └── analysis.py         # paridade e análise de resíduos
-├── data/            # dataset_p1.csv e cópias por partição
-├── results/         # checkpoints (.pt), históricos e tabelas (.csv)
 ├── figures/         # curvas de aprendizagem, paridade e resíduos
-├── report/          # relatório LaTeX (main.tex)
+├── report/          # relatório LaTeX (main.tex) e PDF compilado
 └── requirements.txt # dependências Python
 ```
+
+Os checkpoints (`.pt`) e os arrays pré-processados (`.npz`) são regenerados ao
+rodar o código e não são versionados.
 
 ## Como executar
 
 A partir da pasta `Project1`:
 
 ```bash
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 # 1) inspeção e partição dos dados

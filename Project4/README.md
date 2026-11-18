@@ -1,13 +1,17 @@
 # Projeto 4 — Classificação de Chuva em Série Temporal (LSTM / GRU)
 
-Classificação binária de séries temporais meteorológicas: dada uma janela de
-observações horárias recentes, o modelo recorrente prevê se **vai chover nas
-próximas K horas**. Os dados são da estação automática A701 (São Paulo –
-Mirante) do INMET, enriquecidos com o índice **ONI** (El Niño / La Niña) como
-variável exógena. O eixo central do projeto é a comparação entre duas
-estratégias de partição — **cronológica** (honesta) e **aleatória** (com
-vazamento temporal) — para medir o quanto o vazamento infla o desempenho
-aparente.
+Projeto final do portfólio e introdução às redes recorrentes. Classificação
+binária de séries temporais meteorológicas: dada uma janela de observações
+horárias recentes, o modelo recorrente prevê se **vai chover nas próximas
+K horas**. Os dados vêm da estação automática A701 (São Paulo – Mirante) do
+INMET, enriquecidos com o índice **ONI** (El Niño / La Niña) como variável
+exógena.
+
+Fechando o fio metodológico do portfólio, o eixo central aqui é a honestidade da
+avaliação: comparar duas estratégias de partição — **cronológica** (honesta) e
+**aleatória** (com vazamento temporal) — para medir quanto o vazamento infla o
+desempenho aparente. É a mesma lição do Projeto 1 sobre o peso da partição,
+agora levada ao caso em que a ordem dos dados não pode ser ignorada.
 
 ## Estrutura
 
@@ -24,22 +28,21 @@ Project4/
 │   ├── explore.py       # figuras de contexto climático (ONI) e vazamento
 │   ├── analysis.py      # efeito dos hiperparâmetros, probabilidades, curvas
 │   └── report_macros.py # gera os números do relatório a partir dos CSVs
-├── data/            # dados brutos (cache) e windows.npz (não versionados)
-├── results/         # splits, buscas, checkpoints (.pt) e tabelas (.csv)
 ├── figures/         # curvas, matrizes de confusão e figuras de clima
-├── report/          # relatório LaTeX (main.tex)
+├── report/          # relatório LaTeX (main.tex) e PDF compilado
 └── requirements.txt # dependências Python
 ```
 
+Os dados brutos (cache do INMET/ONI em `data/`), as janelas (`.npz`) e os
+checkpoints (`.pt`) são regenerados ao rodar o código e não são versionados.
+
 ## Como executar
 
-A partir da pasta `Project4`. O pipeline deve ser rodado na ordem abaixo a
-partir do zero: cada etapa consome os artefatos da anterior (os dados brutos e
-`windows.npz` não são versionados e são regenerados no passo 1).
+O pipeline deve ser rodado na ordem abaixo, pois cada etapa consome os
+artefatos da anterior. A partir da pasta `Project4`:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 # 1) dados: baixa INMET (2022-2024) + ONI e monta as janelas rotuladas
@@ -60,7 +63,7 @@ python -m src.evaluate
 # 6) figuras de exploração (clima/El Niño e vazamento temporal)
 python -m src.explore
 
-# 7) figuras analíticas (efeito dos hiperparâmetros, probabilidades, curvas)
+# 7) figuras analíticas (hiperparâmetros, probabilidades, curvas)
 python -m src.analysis
 
 # 8) números do relatório e compilação
@@ -87,15 +90,14 @@ execução e cacheados em `data/raw/` (formato Parquet, via `pyarrow`).
 ## Contexto climático
 
 O período 2022–2024 inclui o El Niño forte de 2023–2024. O índice ONI entra
-como variável de contexto e embasa a discussão ecológico-social do relatório:
-a não estacionariedade da série (regimes de chuva que se deslocam com o clima)
-é justamente o que torna a avaliação cronológica mais difícil — e mais honesta
-— que a aleatória.
+como variável de contexto e embasa a discussão ecológico-social do relatório: a
+não estacionariedade da série (regimes de chuva que se deslocam com o clima) é
+justamente o que torna a avaliação cronológica mais difícil — e mais honesta —
+que a aleatória.
 
-A discussão amplia essa leitura para o risco sistêmico: a floresta amazônica
-aproxima-se de limiares críticos (*tipping points*), com a possibilidade de
-transições abruptas de regime de umidade que alimentam as chuvas do
-Centro-Sul, e tais mudanças podem ser apenas parcialmente reversíveis após um
-*overshoot* (o chamado *ponto de retorno*). O relatório ancora essa discussão
-em Flores et al. (Nature, 2024) sobre as transições críticas na Amazônia e em
+O relatório amplia essa leitura para o risco sistêmico: a floresta amazônica
+aproxima-se de limiares críticos (*tipping points*), com possível transição
+abrupta de regime de umidade que alimenta as chuvas do Centro-Sul, mudanças
+apenas parcialmente reversíveis após um *overshoot*. A discussão ancora-se em
+Flores et al. (Nature, 2024) sobre transições críticas na Amazônia e em
 trabalhos sobre reversibilidade de *overshoot* climático.
