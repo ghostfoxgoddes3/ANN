@@ -8,7 +8,7 @@ autocontido — com código, dependências, figuras e relatório — e segue o m
 rigor metodológico (seleção por validação, teste reservado para o fim e semente
 fixa), de modo que os resultados sejam comparáveis e reproduzíveis entre si.
 
-**Autor:** Gabriely Di Folco Rocha (RA: 188892)
+**Autora:** Gabriely Di Folco Rocha (RA: 188892)
 
 ## Projetos
 
