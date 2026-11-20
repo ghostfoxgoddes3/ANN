@@ -1,0 +1,109 @@
+"""Re-treino dos modelos finais do Projeto 5.
+
+Le o ranking de results/search.csv, seleciona os dois melhores CNNs (top-2) e
+os re-treina no conjunto de treino completo, com um orcamento maior de epocas.
+Treina tambem a MLP de comparacao. Salva checkpoints (.pt), historicos (.csv) e
+uma tabela final_models.csv com acuracia de validacao e numero de parametros.
+"""
+
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+import torch
+
+from src.data import build_splits, make_loader
+from src.models import MLP_BUILD, TOPOLOGIES, count_params
+from src.train import RESULTS_DIR, evaluate, set_seed, train_model
+
+torch.set_num_threads(6)
+
+SEED = 42
+BATCH_SIZE = 128
+FINAL_EPOCHS = 20
+PATIENCE = 5
+LR = 1e-3
+
+
+def write_csv(path: Path, rows: list[dict]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def read_top2() -> list[str]:
+    path = RESULTS_DIR / "search.csv"
+    with path.open(encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    rows.sort(key=lambda r: float(r["best_val_acc"]), reverse=True)
+    return [rows[0]["model"], rows[1]["model"]]
+
+
+def train_one(name: str, build, augment: bool, loaders, device) -> dict:
+    train_loader, val_loader = loaders
+    set_seed(SEED)
+    model = build()
+    n_params = count_params(model)
+    print(f"\n=== Re-treino {name} ({n_params:,} params, augment={augment}) ===")
+    info = train_model(
+        model, train_loader, val_loader, device,
+        epochs=FINAL_EPOCHS, lr=LR, patience=PATIENCE, verbose=True,
+    )
+    torch.save({
+        "state_dict": model.state_dict(),
+        "model_name": name,
+    }, RESULTS_DIR / f"{name}.pt")
+    write_csv(RESULTS_DIR / f"{name}_history.csv", info["history"])
+    return {
+        "model": name,
+        "params": n_params,
+        "best_val_acc": round(info["best_val_acc"], 4),
+        "best_epoch": info["best_epoch"],
+        "epochs_run": info["epochs_run"],
+    }
+
+
+def main() -> None:
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"Dispositivo: {device}")
+
+    splits = build_splits(seed=SEED, val_fraction=0.1)
+    val_loader = make_loader(splits["x_val"], splits["y_val"], BATCH_SIZE, False)
+
+    top2 = read_top2()
+    print(f"Top-2 da busca: {top2}")
+
+    final_rows = []
+
+    # dois melhores CNNs
+    for name in top2:
+        spec = TOPOLOGIES[name]
+        train_loader = make_loader(
+            splits["x_train"], splits["y_train"], BATCH_SIZE,
+            shuffle=True, augment=spec["augment"], seed=SEED,
+        )
+        final_rows.append(
+            train_one(name, spec["build"], spec["augment"],
+                      (train_loader, val_loader), device)
+        )
+
+    # MLP de comparacao (sem augmentation)
+    train_loader = make_loader(
+        splits["x_train"], splits["y_train"], BATCH_SIZE, shuffle=True,
+    )
+    final_rows.append(
+        train_one("mlp", MLP_BUILD, False, (train_loader, val_loader), device)
+    )
+
+    write_csv(RESULTS_DIR / "final_models.csv", final_rows)
+    print("\nModelos finais salvos em results/.")
+    for r in final_rows:
+        print(f"  {r['model']:16s} val_acc={r['best_val_acc']:.4f} "
+              f"params={r['params']:>9,d}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,22 @@
+# ambiente virtual
+.venv/
+
+# arquivos Python temporarios
+__pycache__/
+*.pyc
+
+# dados brutos baixados (CIFAR-10)
+data/
+
+# checkpoints de modelo
+results/*.pt
+
+# saidas de compilacao LaTeX
+report/*.aux
+report/*.log
+report/*.out
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+report/*.bbl
+report/*.blg

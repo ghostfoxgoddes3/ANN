@@ -35,8 +35,8 @@ Project2/figures/resized/
 # Projeto 3 - dados brutos baixados
 Project3/data/*.gz
 
-# Trabalho interno / rascunhos fora do portfólio
+# Trabalho interno / rascunhos fora do portfolio
 instructions.md
-Project5/
+ROADMAP.md
 relatorio3_pedro.pdf
 *.zip
