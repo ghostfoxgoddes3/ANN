@@ -15,9 +15,9 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from src.data import build_splits, make_loader
+from src.data import IMG_SIZE, build_splits, make_loader
 from src.models import TOPOLOGIES, count_params
-from src.train import RESULTS_DIR, evaluate, set_seed, train_model
+from src.train import RESULTS_DIR, select_device, set_seed, train_model, use_amp
 
 # threads so afetam CPU; em GPU e ignorado. Default 6 (CPU folgada); ajustavel.
 torch.set_num_threads(int(os.environ.get("P5_THREADS", "6")))
@@ -57,8 +57,10 @@ def write_history(name: str, history: list[dict]) -> None:
 
 def main() -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Dispositivo: {device}")
+    device = select_device()
+    loader_options = {"pin_memory": device.type == "cuda"}
+    print(f"Busca: {IMG_SIZE}×{IMG_SIZE} | lote {BATCH_SIZE} | até {SEARCH_EPOCHS} épocas "
+          f"por modelo | precisão {'mista FP16' if use_amp(device) else 'FP32'}")
 
     splits = build_splits(seed=SEED, val_fraction=0.1)
     mean, std = splits["mean"], splits["std"]
@@ -74,18 +76,19 @@ def main() -> None:
         print(f"Busca no treino completo ({len(x_sub)} imagens).")
 
     val_loader = make_loader(splits["x_val"], splits["y_val"], BATCH_SIZE, False,
-                             mean=mean, std=std)
+                             mean=mean, std=std, **loader_options)
 
     rows = []
-    for name, spec in TOPOLOGIES.items():
+    for index, (name, spec) in enumerate(TOPOLOGIES.items(), start=1):
         set_seed(SEED)
         model = spec["build"]()
         n_params = count_params(model)
         train_loader = make_loader(
             x_sub, y_sub, BATCH_SIZE, shuffle=True,
-            augment=spec["augment"], seed=SEED, mean=mean, std=std,
+            augment=spec["augment"], seed=SEED, mean=mean, std=std, **loader_options,
         )
-        print(f"\n=== {name} ({n_params:,} params, augment={spec['augment']}) ===")
+        print(f"\n=== Busca {index}/{len(TOPOLOGIES)} · {name} "
+              f"({n_params:,} parâmetros, augment={spec['augment']}) ===")
         info = train_model(
             model, train_loader, val_loader, device,
             epochs=SEARCH_EPOCHS, lr=LR, patience=PATIENCE, verbose=True,
@@ -98,7 +101,11 @@ def main() -> None:
             "best_val_acc": round(info["best_val_acc"], 4),
             "best_epoch": info["best_epoch"],
             "epochs_run": info["epochs_run"],
+            "image_size": IMG_SIZE,
+            "train_samples": len(x_sub),
+            "train_total": len(splits["y_train"]),
         })
+        del model
 
     rows.sort(key=lambda r: r["best_val_acc"], reverse=True)
     write_csv(RESULTS_DIR / "search.csv", rows)

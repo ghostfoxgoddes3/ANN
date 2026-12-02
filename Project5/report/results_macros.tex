@@ -1,0 +1,39 @@
+% Numeros reais da execucao em GPU (RTX 4050, 128px, treino completo).
+% Gerados a partir de results/*.csv. Editar via gerar_relatorio.py.
+\newcommand{\imgsize}{128}
+\newcommand{\ntopologias}{8}
+\newcommand{\melhorTopologia}{cnn\_deep}
+\newcommand{\segundaTopologia}{cnn\_medium}
+
+% --- ranking da busca (val acc) ---
+\newcommand{\tabelaBusca}{%
+cnn\_deep & 2.680.869 & 0{,}9584 \\
+cnn\_medium & 8.677.157 & 0{,}9578 \\
+cnn\_dropout & 8.677.157 & 0{,}9552 \\
+cnn\_wide\_bn & 17.925.957 & 0{,}9546 \\
+cnn\_bn & 8.678.053 & 0{,}9530 \\
+cnn\_shallow & 16.844.325 & 0{,}9496 \\
+cnn\_augment & 8.678.053 & 0{,}9486 \\
+cnn\_bn\_dropout & 8.678.053 & 0{,}9358 \\
+}
+
+% --- teste: CNN vs MLP ---
+\newcommand{\tabelaTeste}{%
+cnn\_medium & 8.677.157 & 0{,}9635 & 0{,}111 \\
+cnn\_deep & 2.680.869 & 0{,}9571 & 0{,}357 \\
+mlp & 50.990.085 & 0{,}7560 & 0{,}0148 \\
+}
+
+\newcommand{\accMelhorCNN}{96{,}35}
+\newcommand{\paramsMelhorCNN}{8{,}68}
+\newcommand{\accSegundaCNN}{95{,}71}
+\newcommand{\paramsSegundaCNN}{2{,}68}
+\newcommand{\accMLP}{75{,}60}
+\newcommand{\paramsMLP}{50{,}99}
+\newcommand{\fatorParams}{19}
+\newcommand{\fatorEficiencia}{24}
+\newcommand{\concordancia}{96{,}7}
+\newcommand{\ambosCertos}{94{,}5}
+\newcommand{\soDeep}{1{,}2}
+\newcommand{\soMedium}{1{,}9}
+\newcommand{\ambosErrados}{2{,}4}

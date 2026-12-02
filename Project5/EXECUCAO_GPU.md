@@ -1,10 +1,9 @@
-# Execução na máquina com GPU — versão completa e arrojada
+# Execução na máquina com GPU — guia de reprodução
 
-Este projeto foi **desenvolvido e testado numa máquina só-CPU com RAM limitada**
-(3,6 GB), o que forçou cortes temporários (resolução 48×48, subamostra na busca,
-poucas épocas, finalistas leves). **Na máquina com GPU e mais espaço, rode a
-versão completa** — o código já está parametrizado por variáveis de ambiente,
-com **defaults arrojados** voltados para GPU. Não é preciso editar código.
+O treino deste projeto foi executado em **GPU (NVIDIA RTX 4050)**, resolução
+**128×128**, **treino completo** (sem reduções). Este guia documenta como
+reproduzir a execução, e como ajustar os parâmetros por variáveis de ambiente
+para rodar também em hardware mais modesto. Não é preciso editar código.
 
 ## 0. Pré-requisitos
 

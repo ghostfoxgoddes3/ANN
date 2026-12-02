@@ -16,7 +16,7 @@ import torch
 
 from src.data import build_splits, make_loader
 from src.models import MLP_BUILD, TOPOLOGIES, count_params
-from src.train import RESULTS_DIR, evaluate, set_seed, train_model
+from src.train import RESULTS_DIR, select_device, set_seed, train_model
 
 torch.set_num_threads(int(os.environ.get("P5_THREADS", "6")))
 
@@ -76,39 +76,28 @@ def train_one(name: str, build, augment: bool, loaders, device) -> dict:
 
 def main() -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Dispositivo: {device}")
+    device = select_device()
+    loader_options = {"pin_memory": device.type == "cuda"}
 
     splits = build_splits(seed=SEED, val_fraction=0.1)
     mean, std = splits["mean"], splits["std"]
     val_loader = make_loader(splits["x_val"], splits["y_val"], BATCH_SIZE, False,
-                             mean=mean, std=std)
+                             mean=mean, std=std, **loader_options)
 
     top2 = read_top2()
     print(f"Top-2 da busca: {top2}")
 
     final_rows = []
 
-    # dois melhores CNNs
-    for name in top2:
-        spec = TOPOLOGIES[name]
+    candidates = [(name, TOPOLOGIES[name]["build"], TOPOLOGIES[name]["augment"]) for name in top2]
+    candidates.append(("mlp", MLP_BUILD, False))
+    for index, (name, build, augment) in enumerate(candidates, start=1):
+        print(f"\nFinalista {index}/{len(candidates)} · {name}")
         train_loader = make_loader(
             splits["x_train"], splits["y_train"], BATCH_SIZE,
-            shuffle=True, augment=spec["augment"], seed=SEED, mean=mean, std=std,
+            shuffle=True, augment=augment, seed=SEED, mean=mean, std=std, **loader_options,
         )
-        final_rows.append(
-            train_one(name, spec["build"], spec["augment"],
-                      (train_loader, val_loader), device)
-        )
-
-    # MLP de comparacao (sem augmentation)
-    train_loader = make_loader(
-        splits["x_train"], splits["y_train"], BATCH_SIZE, shuffle=True,
-        mean=mean, std=std,
-    )
-    final_rows.append(
-        train_one("mlp", MLP_BUILD, False, (train_loader, val_loader), device)
-    )
+        final_rows.append(train_one(name, build, augment, (train_loader, val_loader), device))
 
     write_csv(RESULTS_DIR / "final_models.csv", final_rows)
     print("\nModelos finais salvos em results/.")

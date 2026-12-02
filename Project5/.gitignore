@@ -20,3 +20,6 @@ report/*.fdb_latexmk
 report/*.synctex.gz
 report/*.bbl
 report/*.blg
+
+# locks temporarios de pipeline
+*.lock

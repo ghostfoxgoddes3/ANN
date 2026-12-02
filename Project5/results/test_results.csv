@@ -1,0 +1,4 @@
+model,params,test_acc,acc_per_Mparams
+cnn_deep,2680869,0.9571,0.357
+cnn_medium,8677157,0.9635,0.111
+mlp,50990085,0.756,0.0148

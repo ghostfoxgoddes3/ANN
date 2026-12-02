@@ -1,0 +1,4 @@
+model,params,best_val_acc,best_epoch,epochs_run
+cnn_deep,2680869,0.9584,7,15
+cnn_medium,8677157,0.9578,7,15
+mlp,50990085,0.7616,14,22

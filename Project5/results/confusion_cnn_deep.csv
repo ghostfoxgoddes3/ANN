@@ -1,0 +1,6 @@
+true\pred,cultivated_area,forest_formation,non_forest_area,savanna_formation,water
+cultivated_area,1914,6,20,43,17
+forest_formation,5,1986,0,6,3
+non_forest_area,48,0,1835,64,53
+savanna_formation,51,12,20,1903,14
+water,42,0,18,7,1933

@@ -1,9 +1,9 @@
 # Projeto 5 — Redes Convolucionais vs. MLP (CerraData / INPE)
 
 Fecho do portfólio com redes convolucionais (CNN). Classificação de uso e
-cobertura da terra no bioma **Cerrado** a partir do dataset **CerraData v3**
+cobertura de terra no bioma **Cerrado** a partir do dataset **CerraData v3**
 (INPE, satélite CBERS-4A; 5 classes, canais NIR+G+B, imagens redimensionadas
-para 48×48). O eixo do projeto é a pergunta que motiva a existência das CNNs:
+para 128×128). O eixo do projeto é a pergunta que motiva a existência das CNNs:
 **quanto vale o viés indutivo da convolução?** O trabalho avalia mais de cinco
 topologias de CNN, seleciona as duas melhores por validação, calcula suas
 matrizes de confusão e as compara com uma **MLP** de referência em **acurácia**
@@ -14,21 +14,18 @@ Conecta-se ao fio metodológico do portfólio (P1→P4): dados, partição e cri
 de seleção pesam tanto quanto a arquitetura. Aqui a "ablação" é arquitetural —
 profundidade, BatchNorm, Dropout e data augmentation.
 
-> **Execução:** o projeto foi desenvolvido numa máquina só-CPU com RAM limitada
-> (cortes temporários: 48×48, busca em subamostra, finalistas leves). A
-> **execução final, completa e arrojada, é feita em máquina com GPU** — veja
-> **`EXECUCAO_GPU.md`** para o passo a passo (resolução 128, treino completo,
-> top-2 real incluindo `cnn_wide_bn`, 40 épocas). O código é parametrizado por
-> variáveis de ambiente com defaults voltados a GPU; não é preciso editar código.
-> Decisões e limitações registradas no `ROADMAP.md` (seções 11–13) e em
-> `../PRINCIPIOS.md`.
+> **Execução:** o treino foi feito em **GPU (NVIDIA RTX 4050)**, com resolução
+> **128×128** e **treino completo** (35.000 imagens) tanto na busca quanto no
+> re-treino — sem reduções. O código é parametrizado por variáveis de ambiente
+> (`P5_IMG_SIZE`, `P5_FINAL_EPOCHS`, ...), podendo rodar também em hardware mais
+> modesto; ver `EXECUCAO_GPU.md`. Não é preciso editar código.
 
 ## Estrutura
 
 ```
 Project5/
 ├── src/
-│   ├── data.py        # CerraData: leitura do zip, resize 48, cache .npz, splits
+│   ├── data.py        # CerraData: leitura do zip, resize 128, cache .npz, splits
 │   ├── models.py      # CNNs parametrizáveis (>5 topologias) + MLP de comparação
 │   ├── train.py       # set_seed, train_model (early stopping), evaluate
 │   ├── search.py      # busca das topologias (val acc) -> results/search.csv
@@ -63,33 +60,38 @@ python gerar_relatorio.py # monta report/main.tex
 ```
 
 Parâmetros são ajustáveis por variáveis de ambiente (`P5_IMG_SIZE`, `P5_BATCH`,
-`P5_FINAL_EPOCHS`, ...) — ver `EXECUCAO_GPU.md`. Em CPU com pouca RAM, reduza-os
-(ex.: `P5_IMG_SIZE=48 P5_SEARCH_SUBSET=8000 P5_FINAL_EPOCHS=5`).
+`P5_FINAL_EPOCHS`, ...) — ver `EXECUCAO_GPU.md`.
 
 > O dataset CerraData não é baixado automaticamente (Kaggle exige autenticação):
-> coloque o zip rotulado em `data/cerradata_archive.zip`. Ver `ROADMAP.md`, seção 4.
+> coloque o zip rotulado em `data/cerradata_archive.zip`.
+> Repositório/Kaggle: `kaggle.com/datasets/cerranet/biome-cerrado-dataset-cerradata`.
 
-## Resultados da busca — baseline CPU (48×48)
+## Resultados
 
-Ranking da busca na execução de desenvolvimento (CPU, resolução 48×48,
-subamostra). **É um baseline** — a execução final na GPU (resolução 128, treino
-completo) deve alterar os números; os resultados abaixo ficam em
-`results/_cpu_48px/`.
+Treino em GPU (RTX 4050), resolução 128×128, treino completo. Ranking da busca
+(acurácia de validação):
 
-| Modelo | Parâmetros | Acurácia (val., 48px) |
-|--------|-----------:|----------------------:|
-| **cnn_wide_bn** | 3.508.037 | **0,939** |
-| **cnn_shallow** | 2.426.405 | 0,930 |
-| cnn_bn | 1.469.093 | 0,929 |
-| cnn_medium | 1.468.197 | 0,928 |
-| cnn_dropout | 1.468.197 | 0,924 |
-| cnn_bn_dropout | 1.469.093 | 0,921 |
-| cnn_deep | 878.629 | 0,916 |
-| cnn_augment | 1.469.093 | 0,909 |
+| Modelo | Parâmetros | Acurácia (val.) |
+|--------|-----------:|----------------:|
+| **cnn_deep** | 2.680.869 | **0,9584** |
+| **cnn_medium** | 8.677.157 | 0,9578 |
+| cnn_dropout | 8.677.157 | 0,9552 |
+| cnn_wide_bn | 17.925.957 | 0,9546 |
+| cnn_bn | 8.678.053 | 0,9530 |
+| cnn_shallow | 16.844.325 | 0,9496 |
+| cnn_augment | 8.678.053 | 0,9486 |
+| cnn_bn_dropout | 8.678.053 | 0,9358 |
 
-Na GPU, o top-2 real (incluindo `cnn_wide_bn`) é re-treinado no conjunto
-completo; os resultados de **teste** (acurácia, parâmetros, eficiência, matrizes
-de confusão, CNN vs MLP) vão para `results/` e o relatório (`report/main.pdf`).
+Teste reservado — CNN vs MLP:
+
+| Modelo | Parâmetros | Acurácia (teste) | Acc/milhão params |
+|--------|-----------:|-----------------:|------------------:|
+| cnn_medium | 8.677.157 | **0,9635** | 0,111 |
+| cnn_deep | 2.680.869 | 0,9571 | 0,357 |
+| mlp | 50.990.085 | 0,7560 | 0,0148 |
+
+A melhor CNN supera a MLP em ~20 pontos de acurácia usando ~19× menos
+parâmetros. Detalhes, figuras e discussão no relatório (`report/main.pdf`).
 
 ## Convenções
 

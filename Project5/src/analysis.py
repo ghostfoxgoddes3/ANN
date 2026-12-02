@@ -40,7 +40,7 @@ def plot_search() -> None:
     names = [r["model"] for r in rows]
     accs = [float(r["best_val_acc"]) for r in rows]
     fig, ax = plt.subplots(figsize=(7, 4))
-    ax.barh(names, accs, color="steelblue")
+    ax.barh(names, accs, color="#2E8B64")
     for i, a in enumerate(accs):
         ax.text(a + 0.005, i, f"{a:.3f}", va="center", fontsize=9)
     ax.set_xlabel("Acuracia de validacao")
@@ -56,8 +56,10 @@ def plot_curves(top2: list[str]) -> None:
     for ax, name in zip(axes, top2):
         hist = read_rows(f"{name}_history.csv")
         ep = [int(r["epoch"]) for r in hist]
-        ax.plot(ep, [float(r["train_acc"]) for r in hist], label="treino")
-        ax.plot(ep, [float(r["val_acc"]) for r in hist], label="validacao")
+        ax.plot(ep, [float(r["train_acc"]) for r in hist], label="treino",
+                color="#2E8B64", linewidth=2)
+        ax.plot(ep, [float(r["val_acc"]) for r in hist], label="validacao",
+                color="#B5452F", linewidth=2)
         ax.set_title(name)
         ax.set_xlabel("epoca")
         ax.set_ylabel("acuracia")
@@ -77,7 +79,7 @@ def plot_params_vs_acc() -> None:
         acc = float(r["test_acc"])
         is_mlp = r["model"] == "mlp"
         ax.scatter(params, acc, s=90,
-                   color="firebrick" if is_mlp else "steelblue",
+                   color="#B5452F" if is_mlp else "#2E8B64",
                    zorder=3)
         ax.annotate(r["model"], (params, acc),
                     textcoords="offset points", xytext=(8, 4), fontsize=9)
@@ -104,7 +106,7 @@ def plot_confusions(top2: list[str]) -> None:
         cm = _read_confusion(name)
         cm_norm = cm / cm.sum(axis=1, keepdims=True)
         fig, ax = plt.subplots(figsize=(6.5, 5.5))
-        im = ax.imshow(cm_norm, cmap="Blues", vmin=0, vmax=1)
+        im = ax.imshow(cm_norm, cmap="YlOrRd", vmin=0, vmax=1)
         ax.set_xticks(range(len(CLASS_NAMES)))
         ax.set_yticks(range(len(CLASS_NAMES)))
         ax.set_xticklabels(CLASS_NAMES, rotation=45, ha="right", fontsize=8)
@@ -135,7 +137,8 @@ def plot_per_class(top2: list[str]) -> None:
     fig, ax = plt.subplots(figsize=(10, 4.5))
     for k, name in enumerate(top2):
         vals = [data[name].get(c, 0.0) for c in CLASS_NAMES]
-        ax.bar(x + (k - 0.5) * width, vals, width, label=name)
+        ax.bar(x + (k - 0.5) * width, vals, width, label=name,
+               color=["#2E8B64", "#C47A3C"][k % 2])
     ax.set_xticks(x)
     ax.set_xticklabels(CLASS_NAMES, rotation=45, ha="right", fontsize=8)
     ax.set_ylabel("acuracia por classe")
@@ -188,6 +191,12 @@ def plot_error_examples() -> None:
     model = str(data["model"])
     k = len(imgs)
     if k == 0:
+        fig, ax = plt.subplots(figsize=(8, 2))
+        ax.axis("off")
+        ax.text(0.5, 0.5, f"{model}: nenhum erro observado no conjunto de teste",
+                ha="center", va="center")
+        fig.savefig(FIG_DIR / "error_examples.png", dpi=300, bbox_inches="tight")
+        plt.close(fig)
         return
     cols = 4
     rows_n = (k + cols - 1) // cols

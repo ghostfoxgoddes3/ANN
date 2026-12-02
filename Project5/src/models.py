@@ -7,7 +7,7 @@ A classificacao final e um cabecalho totalmente conectado.
 
 A MLP achata a imagem (IN_CHANNELS*IMG_SIZE*IMG_SIZE) e aplica camadas densas,
 servindo de linha de base sem vies convolucional para a comparacao exigida pelo
-enunciado. Como IMG_SIZE e configuravel (default 128 em GPU, 48 em CPU; ver
+enunciado. Como IMG_SIZE e configuravel (128 por padrao e 48 no baseline CPU; ver
 EXECUCAO_GPU.md), a entrada da MLP cresce com a resolucao, acentuando o contraste
 de eficiencia parametrica CNN vs MLP no CerraData.
 """

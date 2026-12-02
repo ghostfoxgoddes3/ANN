@@ -11,11 +11,11 @@ Pipeline de dados (otimizado para pouca RAM):
   pasta por classe (10.000 imagens cada, perfeitamente balanceado);
 - na primeira execucao lemos o zip em streaming: pre-alocamos um array uint8 em
   disco (np.memmap) e preenchemos imagem por imagem, sem acumular as 50k imagens
-  numa lista na RAM. Salvamos o cache como uint8 em data/cerradata_48.npz
-  (~346 MB: 50000x3x48x48 bytes), nao como float32 (seria ~1,4 GB);
+  numa lista na RAM. O cache usa uint8 e segue a resolução em
+  data/cerradata_<resolucao>.npz (~2,46 GB para 128×128);
 - os splits treino/validacao/teste sao estratificados por classe com seed 42
   (o CerraData nao traz particao oficial); mantemos as imagens em uint8 na RAM
-  (~346 MB no total) e a normalizacao por canal (float32) e feita por lote,
+  e a normalizacao por canal (float32) e feita por lote,
   dentro do Dataset, usando apenas as estatisticas do treino (sem vazamento e
   sem materializar uma copia float32 do dataset inteiro).
 
@@ -29,7 +29,8 @@ from __future__ import annotations
 import io
 import os
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import torch
@@ -41,8 +42,6 @@ DATA_DIR = ROOT / "data"
 
 ARCHIVE = DATA_DIR / "cerradata_archive.zip"
 EXTRACTED_DIR = DATA_DIR / "dataset_cerradov3"  # caso o usuario ja tenha extraido
-CACHE = DATA_DIR / "cerradata_cache.npz"  # redefinido abaixo conforme IMG_SIZE
-TMP_MEMMAP = DATA_DIR / "_cerradata_build.uint8"  # buffer temporario em disco
 
 # IMG_SIZE controla a resolucao do redimensionamento (257x257 -> IMG_SIZE).
 # Default arrojado = 128 (maquina com GPU). Em CPU usamos 48 por memoria.
@@ -86,32 +85,19 @@ def _decode_image(raw: bytes) -> np.ndarray:
     return np.transpose(arr, (2, 0, 1))               # (3,H,W)
 
 
-def _iter_zip_entries():
-    """Itera (classe, bytes) das imagens .tif do zip, em ordem estavel."""
-    with zipfile.ZipFile(ARCHIVE) as zf:
-        names = sorted(n for n in zf.namelist() if n.lower().endswith(".tif"))
-        for name in names:
-            cls = name.split("/")[-2]
-            if cls in CLASS_TO_IDX:
-                yield cls, zf.read(name)
+def _check_counts(classes) -> None:
+    counts = dict.fromkeys(CLASS_NAMES, 0)
+    for cls in classes:
+        counts[cls] += 1
+    print(f"Imagens por classe: {counts}")
+    expected = int(os.environ.get("P5_EXPECT_PER_CLASS", "0"))
+    if expected and any(count != expected for count in counts.values()):
+        raise ValueError(f"Esperadas {expected} imagens por classe no CerraData.")
+    if min(counts.values()) < 10:
+        raise ValueError("Cada classe precisa de ao menos 10 imagens para o split estratificado.")
 
 
-def _iter_dir_entries():
-    """Itera (classe, bytes) das imagens .tif de data/dataset_cerradov3/."""
-    for cls in CLASS_NAMES:
-        for f in sorted((EXTRACTED_DIR / cls).glob("*.tif")):
-            yield cls, f.read_bytes()
-
-
-def _count_entries_zip() -> int:
-    with zipfile.ZipFile(ARCHIVE) as zf:
-        return sum(
-            1 for n in zf.namelist()
-            if n.lower().endswith(".tif") and n.split("/")[-2] in CLASS_TO_IDX
-        )
-
-
-def _build_cache_streaming(entries, total: int) -> None:
+def _build_cache_streaming(entries, total: int, temporary: Path) -> None:
     """Preenche um memmap uint8 em disco imagem por imagem (RAM constante).
 
     Em vez de acumular uma lista de 50k arrays (pico de varios GB), escrevemos
@@ -119,53 +105,60 @@ def _build_cache_streaming(entries, total: int) -> None:
     convertemos para o cache .npz (ainda uint8). Pico de RAM: uma imagem por vez.
     """
     print(f"Lendo CerraData em streaming (primeira execucao) ... {total} imagens")
-    x_mm = np.memmap(TMP_MEMMAP, dtype=np.uint8, mode="w+",
+    x_mm = np.memmap(temporary / "imagens.uint8", dtype=np.uint8, mode="w+",
                      shape=(total, IN_CHANNELS, IMG_SIZE, IMG_SIZE))
     labels = np.empty(total, dtype=np.int64)
-    i = 0
-    for cls, raw in entries:
-        x_mm[i] = _decode_image(raw)
-        labels[i] = CLASS_TO_IDX[cls]
-        i += 1
-        if i % 5000 == 0:
-            print(f"  {i}/{total} imagens processadas")
-            x_mm.flush()
-    if i != total:
-        # ajusta caso a contagem difira (robustez)
-        x_mm = x_mm[:i]
-        labels = labels[:i]
+    for i, (cls, raw) in enumerate(entries, start=1):
+        x_mm[i - 1] = _decode_image(raw)
+        labels[i - 1] = CLASS_TO_IDX[cls]
+        if i in (1, total) or i % 1000 == 0:
+            print(f"  {i}/{total} imagens processadas ({i / total:.0%})")
     x_mm.flush()
     print(f"Salvando cache {CACHE.name}: x={x_mm.shape} (uint8), y={labels.shape}")
     # np.savez le o memmap em blocos ao gravar; nao materializa copia float32
-    np.savez(CACHE, x=np.asarray(x_mm), y=labels)
+    pending_cache = temporary / CACHE.name
+    np.savez(pending_cache, x=np.asarray(x_mm), y=labels)
     del x_mm
-    TMP_MEMMAP.unlink(missing_ok=True)
+    pending_cache.replace(CACHE)
 
 
 def _ensure_cache() -> None:
     if CACHE.exists():
         return
-    if ARCHIVE.exists():
-        _build_cache_streaming(_iter_zip_entries(), _count_entries_zip())
-    elif EXTRACTED_DIR.exists():
-        total = sum(len(list((EXTRACTED_DIR / c).glob("*.tif"))) for c in CLASS_NAMES)
-        _build_cache_streaming(_iter_dir_entries(), total)
-    else:
-        raise FileNotFoundError(
-            f"Nem {ARCHIVE} nem {EXTRACTED_DIR} foram encontrados. "
-            "Obtenha o CerraData v3 rotulado (50k) do Kaggle."
-        )
+    with TemporaryDirectory(dir=DATA_DIR, prefix=f".cerradata_{IMG_SIZE}_") as directory:
+        temporary = Path(directory)
+        if not ARCHIVE.exists() and EXTRACTED_DIR.is_dir():
+            files = [(cls, path) for cls in CLASS_NAMES
+                     for path in sorted((EXTRACTED_DIR / cls).glob("*.tif"))]
+            _check_counts(cls for cls, _ in files)
+            entries = ((cls, path.read_bytes()) for cls, path in files)
+            _build_cache_streaming(entries, len(files), temporary)
+            return
+        try:
+            with zipfile.ZipFile(ARCHIVE) as zf:
+                files = []
+                for name in sorted(zf.namelist()):
+                    path = PurePosixPath(name)
+                    if path.suffix.lower() == ".tif" and path.parent.name in CLASS_TO_IDX:
+                        files.append((path.parent.name, name))
+                _check_counts(cls for cls, _ in files)
+                entries = ((cls, zf.read(name)) for cls, name in files)
+                _build_cache_streaming(entries, len(files), temporary)
+        except (FileNotFoundError, zipfile.BadZipFile) as error:
+            raise SystemExit(
+                f"Não foi possível ler {ARCHIVE}: {error}. "
+                "Obtenha o ZIP completo do CerraData rotulado no Kaggle."
+            ) from error
 
 
 def load_cerradata() -> tuple[np.ndarray, np.ndarray]:
-    """Retorna (x, y) de todo o dataset: x (N,3,48,48) uint8, y (N,).
-
-    x e carregado via mmap_mode='r' para nao trazer os ~346 MB de uma vez a RAM;
-    fatiar/indexar gera copias pequenas conforme necessario.
-    """
+    """Carrega as imagens uint8 e os rótulos do cache local para a RAM."""
     _ensure_cache()
-    data = np.load(CACHE, mmap_mode="r")
-    return data["x"], data["y"]
+    print(f"Carregando cache {CACHE.name} ...")
+    with np.load(CACHE) as data:
+        labels = data["y"]
+        _check_counts(CLASS_NAMES[label] for label in labels)
+        return data["x"], labels
 
 
 def build_splits(seed: int = 42, val_fraction: float = 0.1,
@@ -174,8 +167,8 @@ def build_splits(seed: int = 42, val_fraction: float = 0.1,
 
     O CerraData nao traz particao oficial, entao separamos de forma estratificada
     por classe (mesma proporcao em cada split) com seed fixa. O teste e reservado
-    e nunca participa da selecao. As imagens ficam em uint8 na RAM (~346 MB no
-    total); media/desvio por canal sao calculados apenas no treino, em escala
+    e nunca participa da selecao. As imagens ficam em uint8 na RAM;
+    media/desvio por canal sao calculados apenas no treino, em escala
     [0,1] (float32), e aplicados por lote dentro do Dataset (ver make_loader).
     """
     x, y = load_cerradata()
@@ -196,14 +189,16 @@ def build_splits(seed: int = 42, val_fraction: float = 0.1,
     val_idx = rng.permutation(np.concatenate(val_idx))
     test_idx = rng.permutation(np.concatenate(test_idx))
 
-    # materializa cada split em uint8 (copia pequena do memmap): ~346 MB no total
+    # Materializa os splits em uint8 e libera o array original antes das estatísticas.
     x_train = np.ascontiguousarray(x[train_idx])
     x_val = np.ascontiguousarray(x[val_idx])
     x_test = np.ascontiguousarray(x[test_idx])
     y_train, y_val, y_test = y[train_idx], y[val_idx], y[test_idx]
+    del x
 
     # estatisticas por canal calculadas so no treino, em [0,1], em blocos para
     # nao materializar uma copia float32 de todo o treino de uma vez (poupa RAM)
+    print(f"Calculando normalização sobre {len(train_idx)} imagens de treino ...")
     mean, std = _channel_stats(x_train)
 
     return {
@@ -214,12 +209,11 @@ def build_splits(seed: int = 42, val_fraction: float = 0.1,
     }
 
 
-def _channel_stats(x_uint8: np.ndarray, block: int = 2000):
+def _channel_stats(x_uint8: np.ndarray, block: int = 256):
     """Media/desvio por canal em [0,1], processando em blocos (RAM baixa).
 
     Usa somas acumuladas (sum e sum of squares) por canal sobre blocos de
-    imagens, convertendo so o bloco corrente para float32. Evita alocar uma
-    copia float32 do conjunto inteiro.
+    imagens, convertendo apenas o bloco corrente para float64.
     """
     n = len(x_uint8)
     npix = n * IMG_SIZE * IMG_SIZE                      # pixels por canal
@@ -281,7 +275,8 @@ class CerraDataset(Dataset):
 # (definidas por build_splits; make_loader recebe via parametro para evitar estado global)
 def make_loader(x: np.ndarray, y: np.ndarray, batch_size: int, shuffle: bool,
                 augment: bool = False, seed: int = 42,
-                mean: np.ndarray | None = None, std: np.ndarray | None = None):
+                mean: np.ndarray | None = None, std: np.ndarray | None = None,
+                pin_memory: bool = False):
     """Cria um DataLoader que normaliza por lote a partir de imagens uint8.
 
     mean/std devem vir de build_splits (estatisticas do treino). Se omitidos
@@ -292,7 +287,7 @@ def make_loader(x: np.ndarray, y: np.ndarray, batch_size: int, shuffle: bool,
     if std is None:
         std = np.ones(IN_CHANNELS, dtype=np.float32)
     dataset = CerraDataset(x, y, mean, std, augment=augment, seed=seed)
-    return DataLoader(dataset, batch_size=batch_size, shuffle=shuffle)
+    return DataLoader(dataset, batch_size=batch_size, shuffle=shuffle, pin_memory=pin_memory)
 
 
 if __name__ == "__main__":

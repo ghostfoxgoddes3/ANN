@@ -4,80 +4,50 @@ inclusion: always
 
 # Projeto 5 (RNA/UNIFESP) — Contexto de trabalho
 
-## O que é
+## Enunciado e objetivo
 
-Projeto 5 da disciplina de Redes Neurais Artificiais: comparação **CNN vs MLP**
-em classificação de imagens. O enunciado (`instructions.md`) pede: dataset de
-imagens, **>5 topologias** de CNN, **matriz de confusão dos 2 melhores**,
-análise da **diferença entre o top-2**, e uma **MLP** comparada à CNN em
-**acurácia e número de parâmetros**.
+O projeto compara CNN e MLP na classificação de uso e cobertura da terra no
+Cerrado. O enunciado exige mais de cinco topologias CNN, matrizes de confusão
+para as duas primeiras colocadas, análise das diferenças entre elas e a
+comparação com uma MLP em acurácia e número de parâmetros. O eixo do relatório
+é o efeito da convolução no compromisso entre essas duas métricas.
+[Enunciado no ROADMAP](../../ROADMAP.md#1-enunciado-incorporado--fonte-exógena-já-removida)
 
-## Decisão de originalidade (ver `ROADMAP.md`)
+## Protocolo da execução final
 
-Em vez de CIFAR-10, usa o **CerraData v3** (INPE) — imagens de satélite CBERS-4A
-do bioma **Cerrado**, **5 classes** de uso/cobertura da terra (`cultivated_area`,
-`forest_formation`, `non_forest_area`, `savanna_formation`, `water`), 50.000
-imagens balanceadas, canais **NIR+G+B**, redimensionadas de 257×257 para
-**64×64**. Tese do projeto: quantificar "quanto vale o viés indutivo da
-convolução" — a CNN deve vencer a MLP com muito menos parâmetros.
-Referência obrigatória: **Miranda et al., SIBGRAPI 2022** (créditos no ROADMAP §10).
+- CerraData/INPE, satélite CBERS-4A, 50.000 imagens, cinco classes balanceadas
+  e canais NIR+G+B. Imagens redimensionadas para 128×128 e armazenadas no
+  cache `data/cerradata_128.npz`.
+- Divisão estratificada 70/10/20 com semente 42. Normalização calculada nas
+  35.000 imagens de treino e aplicada aos três conjuntos.
+- RTX 4050 Laptop, PyTorch com CUDA 13.2, precisão mista FP16, lote 128, Adam
+  com `lr=1e-3` e `CrossEntropyLoss`.
+- Busca de oito CNNs no treino completo, até 15 épocas por modelo e parada
+  após quatro épocas sem melhora. Treino final das duas primeiras da
+  validação e da MLP, até 40 épocas e parada após oito épocas sem melhora.
+- O conjunto de teste é reservado para acurácia, matrizes de confusão,
+  métricas por classe, concordância e exemplos de erro.
 
-## Estrutura do código (`src/`, rodar via `python -m src.<modulo>`, SEED=42)
+[Protocolo e histórico da CPU](../../ROADMAP.md) · [Comando e guia da RTX](../../EXECUCAO_GPU.md)
 
-- `data.py` — lê o zip do CerraData, descarta alfa, resize 64×64, cache `.npz`,
-  split estratificado treino/val/teste (70/10/20), normaliza por canal só no
-  treino; augmentation opcional (flip+crop).
-- `models.py` — fábrica de CNNs parametrizáveis (BatchNorm/Dropout opcionais) +
-  MLP. `TOPOLOGIES` tem **8 arquiteturas** (atende ">5").
-- `train.py` — `set_seed`, `train_model` (Adam, CrossEntropy, early stopping por
-  val acc), `evaluate`, `predict`.
-- `search.py` — treina as 8 topologias em subamostra (8k) → `results/search.csv`.
-- `main.py` — re-treina top-2 CNN + MLP → checkpoints `.pt` + históricos.
-- `evaluate.py` — teste final: acurácia, confusões top-2, acc por classe,
-  concordância top-2.
-- `analysis.py` — figuras.
+## Relatório e estado da execução
 
-## Estado atual (atualizar conforme avança)
+A execução completa de 1º de dezembro de 2026 terminou e gerou o PDF e o ZIP
+de submissão. A `cnn_deep` liderou na validação (95,84%), seguida da
+`cnn_medium` (95,78%). No teste, a `cnn_medium` obteve 96,35%, a
+`cnn_deep` obteve 95,71% e a MLP obteve 75,60%. A `cnn_deep` teve a maior
+acurácia por milhão de parâmetros entre os três modelos.
+[Validação](../../results/search.csv) · [Teste](../../results/test_results.csv)
 
-- ✅ Código dos 7 módulos completo e migrado para o CerraData (5 classes, 64×64).
-- ✅ Resíduos de "CIFAR-10" nas docstrings limpos (restou só a comparação
-  didática de tamanho de entrada em `models.py`, que é intencional).
-- ✅ Dataset baixado: `data/cerradata_archive.zip` (~8,8 GB).
-- ✅ `data.py` adaptado para RAM baixa: cache uint8 (587 MB) via memmap em
-  streaming; normalizacao por lote no Dataset; stats por canal em blocos.
-  `make_loader` agora recebe mean/std (search/main/evaluate atualizados).
-- ✅ Cache `cerradata_64.npz` gerado e validado (35k/5k/10k, balanceado,
-  mean NIR,G,B = [0.424,0.161,0.219]).
-- ⬜ `results/` sem treinos ainda (so data_build.log).
-- ⬜ `report/` (LaTeX) e `README.md` ainda nao existem.
+O PDF segue a ordem de objetivo, dados e método, busca, comparação CNN/MLP,
+diferenças entre as finalistas e conclusão. As matrizes normalizadas, a
+acurácia por classe e a concordância sustentam a análise das diferenças. Os
+exemplos de erro são da `cnn_deep`, primeira na validação. A revisão da
+narrativa deve interpretar os erros e a diferença de acurácia e parâmetros
+observada no teste, com apoio dos CSVs.
+[Roteiro da revisão](../../ROADMAP.md#14-estrutura-e-revisão-do-relatório) · [PDF](../../report/main.pdf) · [ZIP](../../Project5_submissao.zip)
 
-## Embargos conhecidos do ambiente
-
-- ⚠️ **RAM crítica (~3,6 GB total).** O `data.py` carrega as 50k imagens de uma
-  vez (~2,4 GB só o array; ~5 GB no pico). Há 7,6 GB de swap, mas depender dele
-  deixa o treino lentíssimo. **Decisão pendente:** adaptar `data.py` para
-  construir/carregar o cache em streaming/`mmap` (opção A) antes de rodar o
-  pipeline.
-- ⚠️ **CUDA indisponível** (driver NVIDIA antigo) → treino em **CPU** (8 threads).
-
-## Decisões/pendências em aberto
-
-- **Memória:** implementar leitura segura em `data.py` (streaming + mmap) —
-  recomendado antes de `python -m src.data`.
-- **LaTeX:** o relatório deve espelhar o layout dos Projetos 1–4. Esses projetos
-  **não estão neste workspace**; o usuário vai migrá-los para a pasta-mãe. Obter
-  um `main.tex` anterior como referência de estilo, ou criar layout acadêmico do
-  zero.
-- **Migração de pastas:** se a pasta `Project5` inteira for movida (com `.kiro/`
-  dentro), nada quebra — os caminhos no código são relativos a
-  `Path(__file__).parents[1]`. Se a raiz do workspace mudar, reconfirmar paths.
-
-## Ordem do pipeline (quando a RAM estiver resolvida)
-
-```
-python -m src.data       # gera cache cerradata_64.npz
-python -m src.search     # busca 8 topologias → search.csv
-python -m src.main       # re-treina top-2 + MLP
-python -m src.evaluate   # teste + confusões
-python -m src.analysis   # figuras
-```
+`./run_pipeline.sh` executa as etapas de dados, busca, treino final, avaliação,
+figuras, relatório e empacotamento. O progresso é registrado em
+`results/pipeline_run.log`. `gerar_relatorio.py` preenche as tabelas com os
+CSVs e inclui as figuras geradas por `src.analysis`.

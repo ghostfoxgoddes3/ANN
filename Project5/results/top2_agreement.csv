@@ -1,0 +1,2 @@
+model_a,model_b,both_correct,only_a_correct,only_b_correct,both_wrong,prediction_agreement
+cnn_deep,cnn_medium,0.9447,0.0124,0.0188,0.0241,0.9671

@@ -1,9 +1,0 @@
-model,params,augment,best_val_acc,best_epoch,epochs_run
-cnn_wide_bn,3508037,0,0.939,8,8
-cnn_shallow,2426405,0,0.9302,6,8
-cnn_bn,1469093,0,0.929,7,8
-cnn_medium,1468197,0,0.9282,8,8
-cnn_dropout,1468197,0,0.9238,8,8
-cnn_bn_dropout,1469093,0,0.9206,8,8
-cnn_deep,878629,0,0.9164,8,8
-cnn_augment,1469093,1,0.9092,8,8

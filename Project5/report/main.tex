@@ -1,0 +1,530 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{float}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{tabularx}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    citecolor=blue!70!black,
+    urlcolor=blue!70!black
+}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.2ex plus 0.5ex minus .2ex}{0.6ex}
+\titlespacing*{\subsection}{0pt}{1.0ex plus 0.4ex minus .2ex}{0.4ex}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\input{results_macros}
+
+\begin{document}
+
+\begin{center}
+{\LARGE \textbf{Projeto 5: Redes Convolucionais versus MLP na Classifica\c c\~ao
+de Uso e Cobertura da Terra do Cerrado (CerraData/INPE)}} \\[0.35em]
+{\large Disciplina: Introdu\c c\~ao \`as Redes Neurais Artificiais} \\[0.3em]
+\textbf{Autora:} Gabriely Di Folco Rocha (RA: 188892) \\[0.2em]
+\textbf{Reposit\'orio:} \url{https://github.com/ghostfoxgoddes3/ANN}
+\end{center}
+
+\vspace{-0.5em}
+\hrule
+\vspace{0.8em}
+
+Este trabalho avalia \ntopologias{} topologias de redes convolucionais (CNN) na
+classifica\c c\~ao de imagens de sat\'elite do bioma Cerrado, seleciona as duas
+melhores pela acur\'acia de valida\c c\~ao, calcula suas matrizes de confus\~ao
+e as compara com uma rede totalmente conectada (MLP) em \textbf{acur\'acia} e
+\textbf{n\'umero de par\^ametros}. O eixo condutor \'e a pergunta que motiva a
+pr\'opria exist\^encia das CNNs: \emph{quanto vale o vi\'es indutivo da
+convolu\c c\~ao?} A sele\c c\~ao de topologia segue sempre a valida\c c\~ao,
+com o conjunto de teste mantido intocado at\'e a avalia\c c\~ao final. Todos os
+n\'umeros das tabelas foram gerados a partir dos CSVs em \texttt{results/}.
+
+\section{Introdução e Motivação Ecológico-Social}
+
+O Cerrado \'e a savana mais biodiversa do mundo e o segundo maior bioma da
+Am\'erica do Sul, mas tornou-se a nova fronteira da expans\~ao agropecu\'aria
+brasileira. Monitorar seu uso e cobertura da terra --- distinguir floresta,
+forma\c c\~ao sav\^anica, \'area cultivada, \'area n\~ao florestal e \'agua ---
+\'e a base t\'ecnica de qualquer sistema de acompanhamento de desmatamento e de
+convers\~ao de habitat. O problema, portanto, n\~ao \'e um \textit{benchmark}
+gen\'erico de vis\~ao computacional: \'e a infraestrutura de informa\c c\~ao
+sobre a qual se constroem pol\'iticas de conserva\c c\~ao.
+
+Usamos o \textbf{CerraData v3}, um conjunto p\'ublico produzido pelo INPE a
+partir do sat\'elite \textbf{CBERS-4A} (coopera\c c\~ao Brasil--China, c\^amera
+WPM)~\cite{miranda2022cerradata, cbers4a}. S\~ao 50.000 imagens rotuladas,
+perfeitamente balanceadas (10.000 por classe) em cinco classes de uso e
+cobertura. Uma caracter\'istica t\'ecnica merece destaque: as imagens n\~ao
+s\~ao RGB natural, e sim a composi\c c\~ao \textbf{NIR+G+B} ---
+infravermelho pr\'oximo no canal vermelho. A vegeta\c c\~ao, que reflete
+fortemente no infravermelho, aparece real\c cada, o que ajuda a separar
+forma\c c\~ao florestal de sav\^anica. \'E um dom\'inio em que a estrutura
+\emph{espacial} --- textura de dossel, geometria de talh\~oes agr\'icolas,
+margem de corpos d'\'agua --- carrega quase toda a informa\c c\~ao discriminante.
+
+Essa \'e exatamente a condi\c c\~ao em que o vi\'es indutivo da convolu\c c\~ao
+deve valer mais. Uma CNN assume, por constru\c c\~ao, que padr\~oes locais
+importam e se repetem pela imagem (localidade e compartilhamento de pesos); uma
+MLP, ao achatar a imagem em um vetor, descarta essa estrutura. O projeto fecha o
+arco metodol\'ogico do portf\'olio: assim como nos trabalhos anteriores a
+parti\c c\~ao e o crit\'erio de sele\c c\~ao pesaram tanto quanto a
+arquitetura, aqui medimos o quanto a \emph{forma} como a rede olha a imagem ---
+convolucional ou n\~ao --- decide o resultado.
+
+\section{O Conjunto de Dados CerraData}
+
+\subsection{Origem, acesso e reprodutibilidade}
+
+O CerraData v3 (\emph{Biome Cerrado Dataset}) foi produzido pelo INPE no \^ambito
+do projeto AI4LUC/IDeepS e publicado no SIBGRAPI 2022~\cite{miranda2022cerradata}.
+A parte rotulada (50.000 imagens) est\'a dispon\'ivel publicamente no
+Kaggle~\cite{cerradata_kaggle}, e o reposit\'orio oficial de c\'odigo e dados
+(\texttt{github.com/MirandaMat/CerraData-code-data}) re\'une os \textit{scripts}
+de gera\c c\~ao. As imagens prov\^em do sat\'elite \textbf{CBERS-4A}, fruto da
+coopera\c c\~ao Brasil--China, por meio da c\^amera WPM, com resolu\c c\~ao
+espacial de aproximadamente 2\,m ap\'os \textit{pan-sharpening}~\cite{cbers4a}.
+Diferentemente de conjuntos baixados automaticamente, o Kaggle exige
+autentica\c c\~ao; por isso o c\'odigo n\~ao baixa os dados sozinho: ele procura
+o arquivo local em \texttt{data/} e, se ausente, imprime a instru\c c\~ao de
+obten\c c\~ao. Essa decis\~ao est\'a documentada para garantir reprodutibilidade.
+
+\subsection{Classes e o que elas representam}
+
+As cinco classes de uso e cobertura da terra foram escolhidas por serem a base
+de sistemas de monitoramento ambiental do Cerrado:
+\begin{itemize}
+\item \texttt{cultivated\_area} (\'area cultivada): pasto, agricultura, plantio
+--- frequentemente com geometria regular (talh\~oes, piv\^os centrais).
+\item \texttt{forest\_formation} (forma\c c\~ao florestal): floresta densa e mata
+ciliar, com dossel fechado e forte reflex\~ao no infravermelho.
+\item \texttt{non\_forest\_area} (\'area n\~ao florestal): urbano, minera\c c\~ao,
+cicatriz de fogo, solo exposto, dunas --- a classe mais heterog\^enea.
+\item \texttt{savanna\_formation} (forma\c c\~ao sav\^anica): as fitofisionomias
+de savana, um gradiente cont\'inuo entre campo e floresta.
+\item \texttt{water} (\'agua): rios, lagos, barragens, piscicultura.
+\end{itemize}
+
+A Figura~\ref{fig:amostras} traz amostras reais de cada classe (composi\c c\~ao
+NIR+G+B, por isso a vegeta\c c\~ao aparece avermelhada). Note a geometria
+regular de talh\~oes em \'area cultivada, a textura densa e rugosa do dossel em
+forma\c c\~ao florestal, a malha urbana e vi\'aria (em tons de ciano) em \'area
+n\~ao florestal, a textura esparsa e gradual da savana, e os cursos d'\'agua
+escuros serpenteando em \'agua. S\~ao assinaturas visuais distintas que uma
+rede sens\'ivel \`a estrutura espacial pode explorar --- e que uma MLP, ao
+achatar a imagem, ignora.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../figures/dataset_amostras.png}
+\caption{Tr\^es amostras reais de cada uma das cinco classes do CerraData
+(composi\c c\~ao NIR+G+B; vegeta\c c\~ao em tons avermelhados).}
+\label{fig:amostras}
+\end{figure}
+
+Mais adiante, a Figura~\ref{fig:errors} mostra patches reais que o melhor modelo
+classificou \emph{errado}, \'uteis para calibrar a dificuldade do problema.
+
+\subsection{Balanceamento e partição}
+
+O conjunto \'e perfeitamente balanceado: 10.000 imagens por classe
+(Figura~\ref{fig:distrib}, esquerda). Como n\~ao h\'a parti\c c\~ao oficial,
+dividimos de forma estratificada por classe (mesma propor\c c\~ao em cada
+conjunto) com semente fixa, em 70/10/20 para treino/valida\c c\~ao/teste
+(Figura~\ref{fig:distrib}, direita) --- 35.000 imagens de treino, 5.000 de
+valida\c c\~ao e 10.000 de teste. O balanceamento perfeito \'e uma vantagem
+did\'atica: a acur\'acia global torna-se uma m\'etrica honesta (um classificador
+aleat\'orio acertaria 20\,\%), sem o vi\'es que o desbalanceamento introduziria.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/dataset_distribuicao.png}
+\caption{Esquerda: o dataset \'e balanceado (10.000 imagens por classe, 50.000
+no total). Direita: parti\c c\~ao estratificada 70/10/20 por classe com semente
+42; o teste (20\,\%) \'e reservado para a avalia\c c\~ao final.}
+\label{fig:distrib}
+\end{figure}
+
+\subsection{Pipeline de Preparação}
+
+As imagens foram redimensionadas para \imgsize$\times$\imgsize{} e armazenadas
+em um \textit{cache} \texttt{.npz} em \texttt{uint8}, convertido para ponto
+flutuante e normalizado por canal apenas no momento do lote, usando
+estat\'isticas calculadas \textbf{somente no treino} (sem vazamento de escala).
+O teste (10.000 imagens, 2.000 por classe) foi reservado para a avalia\c c\~ao
+final.
+
+\textbf{Ambiente de execução.} O experimento foi executado em GPU (NVIDIA
+RTX 4050), com resolu\c c\~ao \imgsize$\times$\imgsize{} e \textbf{treino
+completo} (35.000 imagens) tanto na busca quanto no re-treino, sem redu\c c\~ao
+de amostras ou de topologias. O c\'odigo \'e parametriz\'avel por vari\'aveis de
+ambiente (resolu\c c\~ao, or\c camento de \'epocas, \textit{batch}), de modo a
+poder ser executado tamb\'em em hardware mais modesto, mas os n\'umeros deste
+relat\'orio correspondem \`a execu\c c\~ao completa em GPU.
+
+\section{Arquiteturas}
+
+A Figura~\ref{fig:arqs} contrasta visualmente as duas fam\'ilias comparadas: a
+CNN, que preserva a estrutura espacial por meio de convolu\c c\~oes locais e
+\textit{pooling}, e a MLP, que achata a imagem num vetor e perde essa estrutura.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/arquiteturas.png}
+\caption{Esquema das duas fam\'ilias. Na CNN, cada bloco convolucional detecta
+padr\~oes locais e o \textit{pooling} reduz a resolu\c c\~ao, compondo
+representa\c c\~oes cada vez mais abstratas. Na MLP, o achatamento transforma a
+imagem num vetor de 49.152 entradas, tratando pixels vizinhos e distantes como
+igualmente independentes.}
+\label{fig:arqs}
+\end{figure}
+
+\subsection{CNN parametrizável}
+
+A fam\'ilia de CNNs \'e montada a partir de blocos convolucionais
+parametriz\'aveis. Cada bloco aplica duas convolu\c c\~oes
+3$\times$3 (com \textit{padding} para preservar a dimens\~ao), seguidas
+opcionalmente de \textit{Batch Normalization}~\cite{ioffe2015batchnorm} e de
+uma ativa\c c\~ao ReLU, e encerra com \textit{max pooling} 2$\times$2 que reduz
+a resolu\c c\~ao pela metade. Ap\'os a pilha de blocos, um cabe\c calho
+totalmente conectado com \textit{Dropout}~\cite{srivastava2014dropout} opcional
+produz os cinco \textit{logits}. Formalmente, para uma entrada
+$x \in \mathbb{R}^{3 \times \imgsize \times \imgsize}$,
+\[
+h = \text{Blocos}_{\text{conv}}(x), \qquad
+\hat{z} = W\,\text{vec}(h) + b, \qquad \hat{z} \in \mathbb{R}^{5}.
+\]
+Variando profundidade (n\'umero de blocos e canais), normaliza\c c\~ao,
+regulariza\c c\~ao e \textit{data augmentation}, obtemos as \ntopologias{}
+topologias da busca. Esse leque \'e, na pr\'atica, um estudo de abla\c c\~ao
+arquitetural: isola o efeito de cada componente (BatchNorm, Dropout,
+augmentation, profundidade) sobre o desempenho.
+
+\subsection{MLP de comparação}
+
+A MLP achata a imagem em um vetor de $3 \times \imgsize \times \imgsize =
+49{.}152$ dimens\~oes e aplica camadas densas (1024, 512, 256) com ReLU e
+\textit{Dropout}. Ao achatar, ela \textbf{descarta a estrutura espacial}: dois
+pixels vizinhos e dois pixels em cantos opostos s\~ao tratados como entradas
+igualmente independentes. \'E precisamente essa diferen\c ca que o experimento
+quer medir. Note que, a \imgsize$\times$\imgsize, o vetor de entrada \'e grande,
+o que faz a MLP ter dezenas de milh\~oes de par\^ametros na primeira camada ---
+tornando o contraste de efici\^encia com a CNN ainda mais acentuado.
+
+\subsection{Treino e Protocolo}
+
+Todos os modelos foram treinados com Adam ($lr = 10^{-3}$),
+\texttt{CrossEntropyLoss} e \textit{early stopping} pela acur\'acia de
+valida\c c\~ao. A sele\c c\~ao de topologia usou a valida\c c\~ao; o teste s\'o
+foi tocado ao final. A contagem de par\^ametros ($\sum_i |\theta_i|$) \'e a
+segunda dimens\~ao da compara\c c\~ao exigida pelo enunciado.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Hiperpar\^ametros e protocolo de treino (comuns a todos os modelos).}
+\label{tab:hp}
+\begin{tabular}{ll}
+\toprule
+\textbf{Item} & \textbf{Valor} \\
+\midrule
+Resolu\c c\~ao de entrada & \imgsize$\times$\imgsize{}, 3 canais (NIR+G+B) \\
+Otimizador & Adam, taxa de aprendizado $10^{-3}$ \\
+Fun\c c\~ao de perda & \texttt{CrossEntropyLoss} (5 classes) \\
+Tamanho do lote & 128 \\
+\textit{Early stopping} & pela acur\'acia de valida\c c\~ao \\
+Sele\c c\~ao de modelo & maior acur\'acia de valida\c c\~ao \\
+Semente & 42 (parti\c c\~ao, inicializa\c c\~ao, \textit{shuffle}) \\
+\textit{Bloco} & 2$\times$(Conv 3$\times$3 $\to$ [BN] $\to$ ReLU) $\to$ MaxPool 2$\times$2 $\to$ [Dropout] \\
+Topologias avaliadas & \ntopologias{} (raso, m\'edio, profundo, +BN, +Dropout, +ambos, largo, +augment) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As \ntopologias{} topologias cobrem o eixo de abla\c c\~ao: \texttt{cnn\_shallow}
+(2 blocos), \texttt{cnn\_medium} (3 blocos), \texttt{cnn\_deep} (4 blocos),
+\texttt{cnn\_bn} (m\'edio + BatchNorm), \texttt{cnn\_dropout} (m\'edio +
+Dropout), \texttt{cnn\_bn\_dropout} (ambos), \texttt{cnn\_wide\_bn} (canais mais
+largos 64/128/256 + BN) e \texttt{cnn\_augment} (BN + Dropout + \textit{flip} e
+\textit{crop} aleat\'orios). Isso satisfaz o requisito de ``mais de cinco
+topologias'' e permite isolar o efeito de cada componente.
+
+\section{Métricas}
+\label{sec:metricas}
+
+Como as cinco classes s\~ao perfeitamente balanceadas (2.000 imagens cada no
+teste), a acur\'acia global j\'a \'e uma medida honesta; ainda assim,
+reportamos m\'etricas por classe para revelar \emph{onde} cada modelo erra.
+Sejam, para uma classe $c$, VP, VN, FP e FN os verdadeiros/falsos
+positivos/negativos.
+
+\subsection{Acurácia global}
+\textbf{Fun\c c\~ao.} Medir a fra\c c\~ao total de acertos; crit\'erio de
+sele\c c\~ao e de compara\c c\~ao principal. \textbf{C\'alculo.} Para $N$
+imagens de teste e predi\c c\~ao $\hat{y}_i$,
+\[
+\text{Acur\'acia} = \frac{1}{N}\sum_{i=1}^{N}\mathbb{1}[\hat{y}_i = y_i].
+\]
+Com cinco classes balanceadas, o acaso acertaria 20\,\%.
+
+\subsection{Precisão, revocação e F1 por classe}
+\textbf{Fun\c c\~ao.} Diagnosticar o comportamento em cada classe. A precis\~ao
+diz, das imagens preditas como $c$, quantas eram de fato $c$; a revoca\c c\~ao
+diz, das imagens reais de $c$, quantas foram recuperadas; o F1 \'e a m\'edia
+harm\^onica. \textbf{C\'alculo.}
+\[
+\text{Prec}_c = \frac{\text{VP}_c}{\text{VP}_c+\text{FP}_c},\quad
+\text{Rev}_c = \frac{\text{VP}_c}{\text{VP}_c+\text{FN}_c},\quad
+\text{F1}_c = \frac{2\,\text{Prec}_c\,\text{Rev}_c}{\text{Prec}_c+\text{Rev}_c}.
+\]
+
+\subsection{Matriz de confusão}
+\textbf{Fun\c c\~ao.} Mostrar \emph{com qual} classe cada classe \'e confundida,
+exig\^encia direta do enunciado para os dois melhores modelos.
+\textbf{C\'alculo.} A entrada $(i,j)$ conta as imagens de classe verdadeira $i$
+preditas como $j$; normalizamos por linha para ler a taxa de recupera\c c\~ao na
+diagonal.
+
+\subsection{Eficiência paramétrica}
+\textbf{Fun\c c\~ao.} Quantificar o \emph{trade-off} central do projeto ---
+acur\'acia por unidade de capacidade --- tornando compar\'aveis modelos de
+tamanhos muito diferentes (a MLP tem dezenas de milh\~oes de par\^ametros).
+\textbf{C\'alculo.} $\text{Acur\'acia}/(\text{par\^ametros}/10^6)$, em pontos de
+acur\'acia por milh\~ao de par\^ametros.
+
+\subsection{Concordância entre os dois melhores}
+\textbf{Fun\c c\~ao.} Medir o quanto os dois finalistas decidem igual, base para
+analisar a ``diferen\c ca entre os top-2'' pedida no enunciado.
+\textbf{C\'alculo.} Fra\c c\~ao de imagens de teste em que ambos acertam, s\'o
+um acerta, ou ambos erram; e a concord\^ancia de predi\c c\~ao
+$\frac{1}{N}\sum_i \mathbb{1}[\hat{y}^A_i = \hat{y}^B_i]$.
+
+\section{Busca de Topologias}
+
+A Tabela~\ref{tab:busca} lista as \ntopologias{} topologias ordenadas pela
+acur\'acia de valida\c c\~ao. As duas melhores --- \melhorTopologia{} e
+\segundaTopologia{} --- foram re-treinadas e levadas ao teste.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Topologias avaliadas na busca, ordenadas pela acur\'acia de
+valida\c c\~ao (treino completo, \imgsize{}px).}
+\label{tab:busca}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Modelo} & \textbf{Par\^ametros} & \textbf{Acur\'acia (val.)} \\
+\midrule
+\tabelaBusca
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../figures/search_val_acc.png}
+\caption{Acur\'acia de valida\c c\~ao por topologia na busca.}
+\label{fig:searchbar}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{../figures/search_curves.png}
+\caption{Curvas de valida\c c\~ao de todas as topologias ao longo das \'epocas.
+Todas superam 0{,}93, mas convergem em ritmos distintos.}
+\label{fig:searchcurves}
+\end{figure}
+
+\textbf{Leitura da busca.} O resultado mais revelador \'e que \emph{todas} as
+oito topologias superam 0{,}93 de acur\'acia de valida\c c\~ao: o sinal
+espacial do CerraData \'e forte e qualquer CNN razo\'avel o captura bem. A
+l\'ider foi a \melhorTopologia{} (0{,}9584), uma rede de quatro blocos
+convolucionais com apenas 2{,}68 milh\~oes de par\^ametros --- justamente a
+\emph{mais profunda e mais enxuta} do conjunto. A segunda, \segundaTopologia{}
+(0{,}9578), \'e mais larga (8{,}68 milh\~oes) e pr\'atica\-mente empata. Note o
+contraste com a \texttt{cnn\_shallow} (16{,}8 milh\~oes de par\^ametros, mas
+apenas 0{,}9496): mais par\^ametros n\~ao compraram mais acur\'acia. A
+profundidade --- empilhar convolu\c c\~oes que compõem padr\~oes cada vez mais
+abstratos --- foi mais eficiente que a largura, uma manifesta\c c\~ao direta do
+vi\'es indutivo que motiva as CNNs~\cite{lecun2015deeplearning}. O
+\textit{data augmentation} (\texttt{cnn\_augment}) n\~ao ajudou neste caso
+(0{,}9486), coerente com um conjunto j\'a grande e balanceado, em que a
+regulariza\c c\~ao por aumento de dados tem retorno marginal.
+
+\section{Avaliação Final: CNN versus MLP}
+
+A Tabela~\ref{tab:teste} traz o desempenho no teste reservado dos dois melhores
+CNNs e da MLP, com a efici\^encia medida em acur\'acia por milh\~ao de
+par\^ametros.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Desempenho no teste: acur\'acia, par\^ametros e efici\^encia
+(acur\'acia por milh\~ao de par\^ametros).}
+\label{tab:teste}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Modelo} & \textbf{Par\^ametros} & \textbf{Acur\'acia (teste)} &
+\textbf{Acc/Mparam} \\
+\midrule
+\tabelaTeste
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{../figures/params_vs_acc.png}
+\caption{Acur\'acia de teste por n\'umero de par\^ametros (escala log). Os
+pontos azuis (CNN) ocupam o canto superior esquerdo --- alta acur\'acia, poucos
+par\^ametros ---; o ponto vermelho (MLP) fica embaixo \`a direita.}
+\label{fig:paramsacc}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{../figures/eficiencia.png}
+\caption{Efici\^encia param\'etrica (acur\'acia por milh\~ao de par\^ametros) no
+teste. A \texttt{cnn\_deep} \'e a mais eficiente; a MLP, a menos.}
+\label{fig:eficiencia}
+\end{figure}
+
+Este \'e o resultado central do projeto. A melhor CNN (\segundaTopologia{})
+atinge \accMelhorCNN\,\% de acur\'acia com \paramsMelhorCNN{} milh\~oes de
+par\^ametros; a \melhorTopologia{} chega a \accSegundaCNN\,\% com apenas
+\paramsSegundaCNN{} milh\~oes. A MLP, por sua vez, estaciona em \accMLP\,\% ---
+mais de vinte pontos percentuais abaixo --- usando \paramsMLP{} milh\~oes de
+par\^ametros. Em n\'umeros redondos: a CNN mais enxuta supera a MLP por cerca de
+20 pontos de acur\'acia com aproximadamente \fatorParams{} vezes \emph{menos}
+par\^ametros. Em efici\^encia (acur\'acia por milh\~ao de par\^ametros), a
+vantagem da CNN sobre a MLP \'e de aproximadamente \fatorEficiencia{} vezes.
+
+A leitura \'e inequ\'ivoca e responde \`a pergunta do projeto: em imagens de
+sensoriamento remoto, onde a informa\c c\~ao reside na estrutura espacial, o
+vi\'es indutivo da convolu\c c\~ao \'e determinante para separar um
+classificador eficaz de um modelo custoso e de baixo desempenho. A MLP n\~ao
+falha por insufici\^encia de capacidade (ela tem a maior contagem de
+par\^ametros de todos os modelos); ela falha porque gasta essa capacidade
+reaprendendo, do zero e para cada posi\c c\~ao, rela\c c\~oes que a CNN
+incorpora por constru\c c\~ao.
+
+\section{Diferença entre os Dois Melhores (Top-2)}
+\label{sec:top2}
+
+Os dois finalistas concordam em \concordancia\,\% das predi\c c\~oes de teste:
+ambos acertam \ambosCertos\,\% das imagens, s\'o a \melhorTopologia{} acerta
+\soDeep\,\%, s\'o a \segundaTopologia{} \soMedium\,\%, e ambos erram
+\ambosErrados\,\%. A alta concord\^ancia indica que aprenderam praticamente a
+mesma fun\c c\~ao de decis\~ao, apesar de arquiteturas distintas (profunda e
+enxuta \emph{versus} mais larga). As matrizes de confus\~ao
+(Figura~\ref{fig:confusion}) e a acur\'acia por classe
+(Figura~\ref{fig:perclass}) mostram \emph{onde} erram.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{../figures/confusion_cnn_deep.png}
+\hfill
+\includegraphics[width=0.49\textwidth]{../figures/confusion_cnn_medium.png}
+\caption{Matrizes de confus\~ao normalizadas dos dois melhores:
+\melhorTopologia{} (esquerda) e \segundaTopologia{} (direita).}
+\label{fig:confusion}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{../figures/per_class_accuracy.png}
+\caption{Acur\'acia por classe dos dois melhores modelos.}
+\label{fig:perclass}
+\end{figure}
+
+\textbf{Onde os modelos erram.} As matrizes de confus\~ao contam uma hist\'oria
+ecologicamente coerente. A classe \texttt{forest\_formation} \'e quase perfeita
+(revoca\c c\~ao 0{,}993): a floresta densa tem assinatura espectral e textural
+inconfund\'ivel no infravermelho. O ponto fraco \'e \texttt{non\_forest\_area}
+(revoca\c c\~ao $\approx$ 0{,}92--0{,}93), a classe mais heterog\^enea ---
+re\'une urbano, minera\c c\~ao, cicatriz de fogo e solo exposto ---, que o
+modelo confunde sobretudo com \texttt{cultivated\_area} e
+\texttt{savanna\_formation}. A confus\~ao entre \texttt{savanna\_formation} e as
+demais classes de vegeta\c c\~ao \'e o segundo foco de erro, exatamente como
+se esperaria: a savana \'e um gradiente cont\'inuo entre campo e floresta, sem
+fronteira n\'itida nem no terreno nem na imagem. Os erros do modelo, portanto,
+recaem onde a pr\'opria realidade \'e amb\'igua, n\~ao em confus\~oes
+arbitr\'arias.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{../figures/error_examples.png}
+\caption{Exemplos de teste mal classificados pelo melhor modelo
+(V = verdadeiro, P = predito). As imagens s\~ao composi\c c\~oes NIR+G+B, por
+isso a vegeta\c c\~ao aparece avermelhada.}
+\label{fig:errors}
+\end{figure}
+
+\section{Dinâmica de Treinamento}
+
+A Figura~\ref{fig:curves} mostra as curvas de treino e valida\c c\~ao dos dois
+finalistas no re-treino. Ambos atingem o melhor desempenho de valida\c c\~ao
+por volta da s\'etima \'epoca e passam a divergir: a acur\'acia de treino
+continua subindo (ultrapassando 0{,}98) enquanto a de valida\c c\~ao estaciona
+e a \textit{loss} de valida\c c\~ao volta a crescer --- assinatura de
+sobreajuste. O \textit{early stopping} pela acur\'acia de valida\c c\~ao guarda
+o melhor estado, evitando entregar um modelo j\'a degradado.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{../figures/curves_top2.png}
+\caption{Curvas de aprendizagem dos dois melhores modelos no re-treino.}
+\label{fig:curves}
+\end{figure}
+
+O contraste com a MLP \'e did\'atico tamb\'em na din\^amica: a MLP chega a
+$\approx$ 0{,}90 de acur\'acia de \emph{treino}, mas sua valida\c c\~ao n\~ao
+passa de $\approx$ 0{,}76 --- ela decora o treino sem generalizar, porque
+decorar padr\~oes posicionais fixos \'e tudo o que uma rede densa pode fazer
+com imagens. A CNN, ao contr\'ario, generaliza porque o que ela aprende
+(detectores de borda, textura, forma) \'e invariante \`a posi\c c\~ao.
+
+\section{Conclusão}
+
+O projeto avaliou \ntopologias{} topologias convolucionais na classifica\c c\~ao
+de uso e cobertura da terra do Cerrado com o CerraData/INPE, selecionou as duas
+melhores pela valida\c c\~ao (\melhorTopologia{} e \segundaTopologia{}),
+analisou suas matrizes de confus\~ao e as comparou com uma MLP de refer\^encia.
+O resultado responde diretamente \`a pergunta condutora: o vi\'es indutivo da
+convolu\c c\~ao vale muito. A melhor CNN alcan\c cou \accMelhorCNN\,\% de
+acur\'acia no teste com \paramsMelhorCNN{} milh\~oes de par\^ametros, enquanto a
+MLP --- apesar de ter a maior contagem de par\^ametros (\paramsMLP{} milh\~oes)
+--- ficou em \accMLP\,\%, cerca de vinte pontos abaixo e com efici\^encia
+par\^ametrica aproximadamente \fatorEficiencia{} vezes menor.
+
+Tr\^es li\c c\~oes se destacam. Primeira, em dados com estrutura espacial forte,
+\emph{como} a rede olha a imagem importa mais que o tamanho da rede: a topologia
+l\'ider foi a mais profunda e quase a mais enxuta, n\~ao a maior. Segunda, os
+erros do melhor modelo recaem sobre classes genuinamente amb\'iguas no terreno
+(\texttt{non\_forest\_area} heterog\^enea; gradiente savana--floresta), o que
+sugere que o limite de desempenho aqui \'e tanto do dado quanto do modelo.
+Terceira, fechando o fio metodol\'ogico do portf\'olio, o experimento confirma
+mais uma vez que a decis\~ao estrutural certa --- aqui, a escolha da fam\'ilia
+de arquiteturas adequada ao dado --- pesa mais sobre o resultado do que o ajuste
+fino de capacidade. Em um dom\'inio de relev\^ancia ambiental concreta, como o
+monitoramento do Cerrado, essa escolha \'e tamb\'em uma escolha sobre quanto
+custo computacional se gasta para obter informa\c c\~ao confi\'avel.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

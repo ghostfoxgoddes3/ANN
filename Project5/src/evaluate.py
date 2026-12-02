@@ -19,7 +19,7 @@ from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 
 from src.data import CLASS_NAMES, build_splits, make_loader
 from src.models import MLP_BUILD, TOPOLOGIES, count_params
-from src.train import RESULTS_DIR, predict, set_seed
+from src.train import RESULTS_DIR, predict, select_device, set_seed
 
 torch.set_num_threads(int(os.environ.get("P5_THREADS", "6")))
 
@@ -63,21 +63,23 @@ def save_confusion(name: str, y_true: np.ndarray, y_pred: np.ndarray) -> None:
 
 
 def main() -> None:
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = select_device()
     set_seed(SEED)
 
     splits = build_splits(seed=SEED, val_fraction=0.1)
     test_loader = make_loader(splits["x_test"], splits["y_test"], BATCH_SIZE, False,
-                              mean=splits["mean"], std=splits["std"])
+                              mean=splits["mean"], std=splits["std"],
+                              pin_memory=device.type == "cuda")
 
     top2 = read_top2()
     names = [*top2, "mlp"]
 
     results = []
     preds_by_model = {}
-    for name in names:
+    for index, name in enumerate(names, start=1):
         model = load_model(name)
-        y_true, y_pred = predict(model, test_loader, device)
+        y_true, y_pred = predict(model, test_loader, device,
+                                 progress=f"Teste {index}/{len(names)} · {name}")
         preds_by_model[name] = (y_true, y_pred)
         acc = float((y_true == y_pred).mean())
         n_params = count_params(model)
@@ -92,6 +94,7 @@ def main() -> None:
         })
         print(f"{name:16s} test_acc={acc:.4f} params={n_params:>9,d} "
               f"acc/Mparams={acc / (n_params / 1e6):.3f}")
+        del model
 
     write_csv(RESULTS_DIR / "test_results.csv", results)
 
@@ -144,7 +147,7 @@ def main() -> None:
     sel = rng.choice(wrong, size=min(16, len(wrong)), replace=False) if len(wrong) else np.array([], dtype=int)
     np.savez(
         RESULTS_DIR / "error_examples.npz",
-        images=splits["x_test"][sel],          # uint8 (k,3,48,48)
+        images=splits["x_test"][sel],
         y_true=y_true_b[sel], y_pred=y_pred_b[sel],
         model=np.array(best),
     )
