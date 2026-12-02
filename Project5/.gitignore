@@ -5,7 +5,7 @@
 __pycache__/
 *.pyc
 
-# dados brutos baixados (CIFAR-10)
+# dados brutos (CerraData: zip do Kaggle + cache .npz regenerado)
 data/
 
 # checkpoints de modelo

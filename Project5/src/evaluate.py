@@ -10,20 +10,21 @@ Carrega os modelos finais (top-2 CNN + MLP), avalia no teste reservado e produz:
 from __future__ import annotations
 
 import csv
+import os
 from pathlib import Path
 
 import numpy as np
 import torch
-from sklearn.metrics import confusion_matrix
+from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 
 from src.data import CLASS_NAMES, build_splits, make_loader
 from src.models import MLP_BUILD, TOPOLOGIES, count_params
 from src.train import RESULTS_DIR, predict, set_seed
 
-torch.set_num_threads(6)
+torch.set_num_threads(int(os.environ.get("P5_THREADS", "6")))
 
 SEED = 42
-BATCH_SIZE = 256
+BATCH_SIZE = int(os.environ.get("P5_BATCH", "256"))
 
 
 def read_top2() -> list[str]:
@@ -66,7 +67,8 @@ def main() -> None:
     set_seed(SEED)
 
     splits = build_splits(seed=SEED, val_fraction=0.1)
-    test_loader = make_loader(splits["x_test"], splits["y_test"], BATCH_SIZE, False)
+    test_loader = make_loader(splits["x_test"], splits["y_test"], BATCH_SIZE, False,
+                              mean=splits["mean"], std=splits["std"])
 
     top2 = read_top2()
     names = [*top2, "mlp"]
@@ -78,27 +80,41 @@ def main() -> None:
         y_true, y_pred = predict(model, test_loader, device)
         preds_by_model[name] = (y_true, y_pred)
         acc = float((y_true == y_pred).mean())
+        n_params = count_params(model)
         results.append({
             "model": name,
-            "params": count_params(model),
+            "params": n_params,
             "test_acc": round(acc, 4),
+            # eficiencia parametrica: acuracia por milhao de parametros. Torna
+            # explicito o trade-off CNN vs MLP exigido pelo enunciado (uma CNN
+            # atinge acuracia maior com ordens de magnitude menos parametros).
+            "acc_per_Mparams": round(acc / (n_params / 1e6), 4),
         })
-        print(f"{name:16s} test_acc={acc:.4f} params={count_params(model):>9,d}")
+        print(f"{name:16s} test_acc={acc:.4f} params={n_params:>9,d} "
+              f"acc/Mparams={acc / (n_params / 1e6):.3f}")
 
     write_csv(RESULTS_DIR / "test_results.csv", results)
 
-    # matrizes de confusao e acuracia por classe apenas dos top-2
+    # matrizes de confusao e metricas por classe apenas dos top-2
     per_class_rows = []
     for name in top2:
         y_true, y_pred = preds_by_model[name]
         save_confusion(name, y_true, y_pred)
+        # precision/recall/F1 por classe: mostram ONDE cada modelo erra (valor
+        # didatico — "aprender com os erros"), complementando a confusao.
+        prec, rec, f1, support = precision_recall_fscore_support(
+            y_true, y_pred, labels=range(len(CLASS_NAMES)), zero_division=0,
+        )
         for c, cname in enumerate(CLASS_NAMES):
             mask = y_true == c
             acc_c = float((y_pred[mask] == c).mean()) if mask.any() else 0.0
             per_class_rows.append({
                 "model": name, "class": cname,
-                "support": int(mask.sum()),
+                "support": int(support[c]),
                 "accuracy": round(acc_c, 4),
+                "precision": round(float(prec[c]), 4),
+                "recall": round(float(rec[c]), 4),
+                "f1": round(float(f1[c]), 4),
             })
     write_csv(RESULTS_DIR / "per_class_accuracy.csv", per_class_rows)
 
@@ -117,6 +133,22 @@ def main() -> None:
         "both_wrong": round(float(both_wrong), 4),
         "prediction_agreement": round(float(agree), 4),
     }])
+
+    # exemplos de erro do melhor modelo (top-1), para inspecao visual qualitativa
+    # (item didatico: "aprender com os erros" olhando as imagens de satelite que
+    # o modelo confundiu). Salvamos ate 16 patches de teste mal classificados.
+    best = top2[0]
+    y_true_b, y_pred_b = preds_by_model[best]
+    wrong = np.where(y_true_b != y_pred_b)[0]
+    rng = np.random.default_rng(SEED)
+    sel = rng.choice(wrong, size=min(16, len(wrong)), replace=False) if len(wrong) else np.array([], dtype=int)
+    np.savez(
+        RESULTS_DIR / "error_examples.npz",
+        images=splits["x_test"][sel],          # uint8 (k,3,48,48)
+        y_true=y_true_b[sel], y_pred=y_pred_b[sel],
+        model=np.array(best),
+    )
+    print(f"Exemplos de erro salvos: {len(sel)} patches ({best}).")
 
     print("\nAvaliacao concluida. Tabelas em results/.")
 

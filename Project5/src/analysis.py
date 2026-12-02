@@ -44,7 +44,7 @@ def plot_search() -> None:
     for i, a in enumerate(accs):
         ax.text(a + 0.005, i, f"{a:.3f}", va="center", fontsize=9)
     ax.set_xlabel("Acuracia de validacao")
-    ax.set_title("Busca de topologias CNN (CIFAR-10)")
+    ax.set_title("Busca de topologias CNN (CerraData)")
     ax.set_xlim(0, max(accs) * 1.15)
     fig.tight_layout()
     fig.savefig(FIG_DIR / "search_val_acc.png", dpi=300, bbox_inches="tight")
@@ -147,14 +147,76 @@ def plot_per_class(top2: list[str]) -> None:
     plt.close(fig)
 
 
+def plot_search_curves() -> None:
+    """Curvas de aprendizado de TODAS as topologias avaliadas na busca.
+
+    Usa os results/search_<nome>_history.csv gravados pela busca. Material
+    didatico: evidencia sub/sobreajuste e o efeito de cada componente
+    arquitetural epoca a epoca, nao so o numero final de val_acc.
+    """
+    hist_files = sorted(RESULTS_DIR.glob("search_*_history.csv"))
+    if not hist_files:
+        return
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for hf in hist_files:
+        name = hf.stem.replace("search_", "").replace("_history", "")
+        rows = read_rows(hf.name)
+        ep = [int(r["epoch"]) for r in rows]
+        ax.plot(ep, [float(r["val_acc"]) for r in rows], marker="o",
+                markersize=3, label=name)
+    ax.set_xlabel("epoca")
+    ax.set_ylabel("acuracia de validacao")
+    ax.set_title("Curvas de validacao na busca (todas as topologias)")
+    ax.legend(fontsize=8, ncol=2)
+    ax.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "search_curves.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_error_examples() -> None:
+    """Grade de patches de teste mal classificados pelo melhor modelo.
+
+    Le results/error_examples.npz. As imagens sao NIR+G+B (uint8); exibimos como
+    estao (a vegetacao aparece realcada no canal vermelho — ver Secao de dados).
+    """
+    path = RESULTS_DIR / "error_examples.npz"
+    if not path.exists():
+        return
+    data = np.load(path, allow_pickle=True)
+    imgs, yt, yp = data["images"], data["y_true"], data["y_pred"]
+    model = str(data["model"])
+    k = len(imgs)
+    if k == 0:
+        return
+    cols = 4
+    rows_n = (k + cols - 1) // cols
+    fig, axes = plt.subplots(rows_n, cols, figsize=(cols * 2.2, rows_n * 2.4))
+    axes = np.array(axes).reshape(-1)
+    for i in range(len(axes)):
+        ax = axes[i]
+        ax.axis("off")
+        if i < k:
+            img = np.transpose(imgs[i], (1, 2, 0))  # (H,W,3) uint8
+            ax.imshow(img)
+            ax.set_title(f"V:{CLASS_NAMES[yt[i]]}\nP:{CLASS_NAMES[yp[i]]}",
+                         fontsize=7, color="firebrick")
+    fig.suptitle(f"Erros do melhor modelo ({model}) — V=verdadeiro, P=predito")
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "error_examples.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
 def main() -> None:
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     top2 = top2_names()
     plot_search()
+    plot_search_curves()
     plot_curves(top2)
     plot_params_vs_acc()
     plot_confusions(top2)
     plot_per_class(top2)
+    plot_error_examples()
     print(f"Figuras geradas em figures/ (top-2: {top2})")
 
 

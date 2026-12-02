@@ -5,8 +5,11 @@ convolucional, com opcoes de BatchNorm e Dropout. Cada bloco e
 Conv3x3 -> (BatchNorm) -> ReLU -> Conv3x3 -> (BatchNorm) -> ReLU -> MaxPool.
 A classificacao final e um cabecalho totalmente conectado.
 
-A MLP achata a imagem (3*32*32 = 3072) e aplica camadas densas, servindo de
-linha de base sem vies convolucional para a comparacao exigida pelo enunciado.
+A MLP achata a imagem (IN_CHANNELS*IMG_SIZE*IMG_SIZE) e aplica camadas densas,
+servindo de linha de base sem vies convolucional para a comparacao exigida pelo
+enunciado. Como IMG_SIZE e configuravel (default 128 em GPU, 48 em CPU; ver
+EXECUCAO_GPU.md), a entrada da MLP cresce com a resolucao, acentuando o contraste
+de eficiencia parametrica CNN vs MLP no CerraData.
 """
 
 from __future__ import annotations
@@ -14,10 +17,10 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 
-NUM_CLASSES = 10
-IN_CHANNELS = 3
-IMG_SIZE = 32
-FLAT_DIM = IN_CHANNELS * IMG_SIZE * IMG_SIZE  # 3072
+# fonte unica de verdade para dimensoes/classes vem de data.py
+from src.data import IMG_SIZE, IN_CHANNELS, NUM_CLASSES
+
+FLAT_DIM = IN_CHANNELS * IMG_SIZE * IMG_SIZE  # depende de IMG_SIZE (ex.: 3*128*128)
 
 
 class ConvBlock(nn.Module):
@@ -112,6 +115,7 @@ TOPOLOGIES: dict[str, dict] = {
     "cnn_bn":          {"build": _build((32, 64, 128), batchnorm=True),          "augment": False},
     "cnn_dropout":     {"build": _build((32, 64, 128), dropout=0.25),            "augment": False},
     "cnn_bn_dropout":  {"build": _build((32, 64, 128), batchnorm=True, dropout=0.25), "augment": False},
+    "cnn_wide_bn":     {"build": _build((64, 128, 256), batchnorm=True),         "augment": False},
     "cnn_augment":     {"build": _build((32, 64, 128), batchnorm=True, dropout=0.25), "augment": True},
 }
 

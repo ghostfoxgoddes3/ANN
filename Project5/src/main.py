@@ -9,6 +9,7 @@ uma tabela final_models.csv com acuracia de validacao e numero de parametros.
 from __future__ import annotations
 
 import csv
+import os
 from pathlib import Path
 
 import torch
@@ -17,12 +18,13 @@ from src.data import build_splits, make_loader
 from src.models import MLP_BUILD, TOPOLOGIES, count_params
 from src.train import RESULTS_DIR, evaluate, set_seed, train_model
 
-torch.set_num_threads(6)
+torch.set_num_threads(int(os.environ.get("P5_THREADS", "6")))
 
 SEED = 42
-BATCH_SIZE = 128
-FINAL_EPOCHS = 20
-PATIENCE = 5
+BATCH_SIZE = int(os.environ.get("P5_BATCH", "128"))
+# orcamento de re-treino: default arrojado (GPU). Em CPU, reduza via env.
+FINAL_EPOCHS = int(os.environ.get("P5_FINAL_EPOCHS", "40"))
+PATIENCE = int(os.environ.get("P5_FINAL_PATIENCE", "8"))
 LR = 1e-3
 
 
@@ -34,6 +36,13 @@ def write_csv(path: Path, rows: list[dict]) -> None:
 
 
 def read_top2() -> list[str]:
+    """Dois melhores da busca (por acuracia de validacao), lidos de search.csv.
+
+    Na maquina com GPU, todos os modelos sao viaveis no re-treino, entao usamos
+    o top-2 real da busca. (Numa execucao anterior so-CPU, cnn_wide_bn foi
+    substituido por restricao computacional — ver historico no ROADMAP; na GPU
+    isso nao se aplica.)
+    """
     path = RESULTS_DIR / "search.csv"
     with path.open(encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
@@ -71,7 +80,9 @@ def main() -> None:
     print(f"Dispositivo: {device}")
 
     splits = build_splits(seed=SEED, val_fraction=0.1)
-    val_loader = make_loader(splits["x_val"], splits["y_val"], BATCH_SIZE, False)
+    mean, std = splits["mean"], splits["std"]
+    val_loader = make_loader(splits["x_val"], splits["y_val"], BATCH_SIZE, False,
+                             mean=mean, std=std)
 
     top2 = read_top2()
     print(f"Top-2 da busca: {top2}")
@@ -83,7 +94,7 @@ def main() -> None:
         spec = TOPOLOGIES[name]
         train_loader = make_loader(
             splits["x_train"], splits["y_train"], BATCH_SIZE,
-            shuffle=True, augment=spec["augment"], seed=SEED,
+            shuffle=True, augment=spec["augment"], seed=SEED, mean=mean, std=std,
         )
         final_rows.append(
             train_one(name, spec["build"], spec["augment"],
@@ -93,6 +104,7 @@ def main() -> None:
     # MLP de comparacao (sem augmentation)
     train_loader = make_loader(
         splits["x_train"], splits["y_train"], BATCH_SIZE, shuffle=True,
+        mean=mean, std=std,
     )
     final_rows.append(
         train_one("mlp", MLP_BUILD, False, (train_loader, val_loader), device)

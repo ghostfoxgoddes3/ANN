@@ -1,4 +1,4 @@
-"""Treinamento e avaliacao para o Projeto 5 (CNN vs MLP no CIFAR-10).
+"""Treinamento e avaliacao para o Projeto 5 (CNN vs MLP no CerraData).
 
 Classificacao multiclasse com CrossEntropyLoss e otimizador Adam. A selecao de
 modelos usa a acuracia de validacao, com parada antecipada. O conjunto de teste
